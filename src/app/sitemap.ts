@@ -5,7 +5,7 @@ import { absolute, imageUrl } from "@/lib/seo";
 
 /**
  * /sitemap.xml — every indexable page, with product images. `lastModified` is
- * only set from real content edits (Supabase updated_at / a guide's updatedAt),
+ * only set from real content edits (database updated_at / a guide's updatedAt),
  * never "now", so search engines can trust it. Served statically and refreshed
  * with the catalog and guide cache tags.
  */

@@ -1,4 +1,5 @@
 import { adminWrite, body, fail, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { dealerInput, deleteDealer, updateDealer } from "@/lib/data/admin";
 
 type Ctx = RouteContext<"/api/admin/dealers/[id]">;
@@ -12,6 +13,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (isResponse(data)) return data;
   const dealer = await updateDealer(id, data);
   if (!dealer) return fail(404, "Dealer not found.");
+  await audit(gate.viewer.email, "dealer.update", id, { name: data.name, active: data.active });
   return Response.json({ dealer });
 }
 
@@ -21,5 +23,6 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (isResponse(gate)) return gate;
   const { id } = await ctx.params;
   await deleteDealer(id);
+  await audit(gate.viewer.email, "dealer.delete", id);
   return Response.json({ ok: true });
 }

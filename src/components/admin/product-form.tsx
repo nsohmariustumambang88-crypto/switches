@@ -196,7 +196,7 @@ export function ProductForm({ product, demo }: { product?: Product; demo?: boole
   return (
     <form onSubmit={submit} className="grid gap-10 lg:grid-cols-12">
       <div className="space-y-10 lg:col-span-7">
-        {demo && <Notice>Built-in catalog is read-only. Connect Supabase to edit products.</Notice>}
+        {demo && <Notice>Built-in catalog is read-only. Connect the database to edit products.</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
 
         <Section title="Basics">

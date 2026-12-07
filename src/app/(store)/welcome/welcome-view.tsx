@@ -209,7 +209,7 @@ export function WelcomeView() {
 
 function Actions({ onCreate, onSignIn }: { onCreate: () => void; onSignIn: () => void }) {
   const social = (name: string) =>
-    toast("Demo mode", { description: `${name} sign-in connects with Supabase Auth in the next phase.` });
+    toast("Demo mode", { description: `${name} sign-in isn't available yet. Use email and password.` });
   return (
     <div className="grid gap-3">
       <Button size="xl" onClick={onCreate}>

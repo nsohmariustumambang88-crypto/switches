@@ -23,7 +23,7 @@ export default function Dashboard() {
 
   return (
     <>
-      <AdminTitle title="Dashboard" meta={data?.demo ? "Sample data — connect Supabase for live numbers." : "Last 30 days unless noted."} />
+      <AdminTitle title="Dashboard" meta={data?.demo ? "Sample data — connect the database for live numbers." : "Last 30 days unless noted."} />
       {error && <Notice tone="error">{error}</Notice>}
       {loading && !data && <Loading rows={4} />}
       {data && (

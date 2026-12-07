@@ -68,7 +68,7 @@ export function AdminNavFallback({ compact }: { compact?: boolean }) {
   return <NavList pathname={null} compact={compact} />;
 }
 
-type AdminSession = { email: string; via: "owner" | "supabase"; demo: boolean };
+type AdminSession = { email: string; via: "owner" | "account"; demo: boolean };
 type SessionState = { status: "checking" } | { status: "ok"; session: AdminSession } | { status: "signin" } | { status: "denied"; message: string };
 
 // One GET /api/admin/session per page load, shared by the gate and the account menu.
@@ -147,7 +147,7 @@ export function DemoStrip() {
   if (!checked || backend) return null;
   return (
     <p className="bg-ink-2 px-4 py-2 text-xs text-primary-foreground md:px-8">
-      <strong className="font-bold">Demo mode — read-only.</strong> Supabase isn’t connected yet, so this shows the
+      <strong className="font-bold">Demo mode — read-only.</strong> The database isn’t connected, so this shows the
       built-in catalog and sample orders. Add the keys to <code>.env.local</code>, then run{" "}
       <code>npm run db:migrate</code> and <code>npm run db:seed</code>.
     </p>

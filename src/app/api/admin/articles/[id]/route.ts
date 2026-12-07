@@ -1,4 +1,5 @@
 import { admin, adminWrite, body, fail, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { articleInput, deleteArticle, getArticleAdmin, listAuthorsAdmin, updateArticle } from "@/lib/data/admin-articles";
 import { authors, builtinArticles } from "@/lib/learn";
 
@@ -29,6 +30,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   try {
     const article = await updateArticle(id, data);
     if (!article) return fail(404, "Guide not found.");
+    await audit(gate.viewer.email, "guide.update", id, { path: `${data.pillar}/${data.slug}`, status: data.status });
     return Response.json({ article });
   } catch (e) {
     const msg = (e as { code?: string; message?: string }).code === "23505" ? "That topic already has a guide with this slug." : (e as Error).message;
@@ -42,5 +44,6 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (isResponse(gate)) return gate;
   const { id } = await ctx.params;
   await deleteArticle(id);
+  await audit(gate.viewer.email, "guide.delete", id);
   return Response.json({ ok: true });
 }

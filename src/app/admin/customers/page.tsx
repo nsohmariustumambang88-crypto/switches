@@ -27,7 +27,7 @@ export default function CustomersAdmin() {
       <AdminTitle title="Customers" meta={data ? `${data.customers.length} accounts` : undefined} />
       {error && <Notice tone="error">{error}</Notice>}
       {loading && !data && <Loading />}
-      {data?.demo && <Notice>Customer accounts appear here once Supabase Auth is connected.</Notice>}
+      {data?.demo && <Notice>Customer accounts appear here once the database is connected.</Notice>}
       {data && !data.demo && (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[44rem] text-left text-sm">

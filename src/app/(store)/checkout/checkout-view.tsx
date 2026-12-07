@@ -25,7 +25,7 @@ const STEPS = ["Shipping", "Payment", "Confirm"] as const;
 
 type Address = { name: string; line1: string; city: string; state: string; zip: string };
 
-/** Local-only order id + timestamp, used when Supabase isn't connected yet. */
+/** Local-only order id + timestamp, used when the database isn't connected yet. */
 function newOrderStamp() {
   return {
     id: "CB" + String(Math.floor(10000 + Math.random() * 89999)),
@@ -141,7 +141,7 @@ export function CheckoutView() {
     void submit();
   };
 
-  // POST /api/orders. Falls back to a local-only order while Supabase isn't connected (503).
+  // POST /api/orders. Falls back to a local-only order while the database isn't connected (503).
   const submit = async () => {
     setPlacing(true);
     try {
@@ -361,7 +361,7 @@ export function CheckoutView() {
                     </RadioGroup>
                     <p className="mt-3 text-xs text-ink-2">
                       {sampleDealers
-                        ? "Sample dealers for the demo — real dealers load from the database once Supabase is connected."
+                        ? "Sample dealers for the demo — real dealers load once the database is connected."
                         : "Sorted by your ZIP code. Don’t see your dealer? Contact us and we’ll add them."}
                     </p>
                   </section>

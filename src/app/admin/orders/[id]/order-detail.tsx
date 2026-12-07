@@ -82,7 +82,7 @@ export function OrderDetail({ id }: { id: string }) {
           </>
         }
       />
-      {data.demo && <div className="mb-6"><Notice>Sample order — status changes need Supabase connected.</Notice></div>}
+      {data.demo && <div className="mb-6"><Notice>Sample order — status changes need the database connected.</Notice></div>}
 
       <div className="grid gap-10 lg:grid-cols-12">
         <div className="space-y-10 lg:col-span-7">

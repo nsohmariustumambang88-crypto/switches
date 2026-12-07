@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { audit } from "@/lib/audit";
 import { admin, adminWrite, fail, isResponse } from "@/lib/api";
 import { deleteMedia, hasCloudinary, listMedia } from "@/lib/cloudinary";
 
@@ -24,6 +25,7 @@ export async function DELETE(req: NextRequest) {
   if (!publicId) return fail(400, "publicId is required.");
   try {
     await deleteMedia(publicId);
+    await audit(gate.viewer.email, "media.delete", publicId);
     return Response.json({ ok: true });
   } catch (e) {
     return fail(400, (e as Error).message);

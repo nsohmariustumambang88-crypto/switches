@@ -1,4 +1,5 @@
 import { adminWrite, fail, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { hasCloudinary, signUpload } from "@/lib/cloudinary";
 
 /**
@@ -9,5 +10,6 @@ export async function POST() {
   const gate = await adminWrite();
   if (isResponse(gate)) return gate;
   if (!hasCloudinary) return fail(503, "Cloudinary is not configured.");
+  await audit(gate.viewer.email, "media.upload-signed");
   return Response.json(signUpload());
 }

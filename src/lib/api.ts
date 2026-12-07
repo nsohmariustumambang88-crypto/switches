@@ -11,8 +11,8 @@ export function fail(status: number, error: string, extra?: Record<string, unkno
 }
 
 export const notConnected = () =>
-  fail(503, "Supabase is not connected yet. Add the new project's keys to .env.local, then run npm run db:migrate && npm run db:seed.", {
-    code: "supabase_not_configured",
+  fail(503, "The database isn't connected yet. Set DATABASE_URL in .env.local, then run npm run db:migrate && npm run db:seed.", {
+    code: "database_not_configured",
   });
 
 /** Parse a JSON body with a zod schema; returns the data or a 400 response. */

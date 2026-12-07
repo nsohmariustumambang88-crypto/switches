@@ -1,6 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { hasSupabase } from "@/lib/supabase/config";
-import { publicClient } from "@/lib/supabase/clients";
+import { db, hasDatabase } from "@/lib/db";
 import { authors as builtinAuthors, builtinArticles, pillars, type Article, type Author, type Pillar, type PillarId } from "@/lib/learn";
 import type { Product } from "@/lib/catalog";
 import { markdownText } from "@/lib/markdown";
@@ -66,7 +65,7 @@ const rowToAuthor = (r: AuthorRow): Author => ({
 
 const newestFirst = (a: Article, b: Article) => b.publishedAt.localeCompare(a.publishedAt);
 
-type Learn = { articles: Article[]; authors: Author[]; source: "supabase" | "builtin" };
+type Learn = { articles: Article[]; authors: Author[]; source: "database" | "builtin" };
 
 function builtin(): Learn {
   return {
@@ -82,20 +81,19 @@ export async function getLearn(): Promise<Learn> {
   cacheTag(ARTICLES_TAG);
   cacheLife("max"); // invalidated on admin writes via revalidateTag
 
-  if (!hasSupabase) return builtin();
+  if (!hasDatabase) return builtin();
   try {
-    const db = publicClient();
+    const sql = db();
     const [arts, auths] = await Promise.all([
-      db.from("articles").select("*").eq("status", "published").order("published_at", { ascending: false }),
-      db.from("authors").select("*"),
+      sql<ArticleRow[]>`select * from articles where status = 'published' order by published_at desc`,
+      sql<AuthorRow[]>`select * from authors`,
     ]);
-    if (arts.error || auths.error) throw arts.error ?? auths.error;
-    const articles = (arts.data as ArticleRow[]).map(rowToArticle);
+    const articles = arts.map(rowToArticle);
     if (!articles.length) return builtin(); // not seeded yet
-    const authors = (auths.data as AuthorRow[]).map(rowToAuthor);
-    return { articles, authors: authors.length ? authors : builtinAuthors, source: "supabase" };
+    const authors = auths.map(rowToAuthor);
+    return { articles, authors: authors.length ? authors : builtinAuthors, source: "database" };
   } catch (e) {
-    console.error("[learn] Supabase read failed; serving the built-in guides.", e);
+    console.error("[learn] database read failed; serving the built-in guides.", e);
     return builtin();
   }
 }

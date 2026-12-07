@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { serviceClient } from "@/lib/supabase/clients";
-import { PRODUCT_SELECT, rowToProduct, type ProductRow } from "@/lib/data/catalog";
+import { db } from "@/lib/db";
+import { rowToProduct, type ProductRow } from "@/lib/data/catalog";
 import { getSettings, shippingFor } from "@/lib/data/settings";
 import { dealerAddress, type Order, type OrderStatus } from "@/lib/catalog";
 import type { Viewer } from "@/lib/auth";
@@ -9,11 +9,11 @@ export const ORDER_STATUSES = ["placed", "shipped", "at-ffl", "complete", "cance
 const FLOW: OrderStatus[] = ["placed", "shipped", "at-ffl", "complete"];
 
 export const orderInput = z.object({
-  email: z.email(),
+  email: z.email().max(200),
   items: z
     .array(
       z.object({
-        slug: z.string().min(1),
+        slug: z.string().min(1).max(120),
         qty: z.number().int().min(1).max(99),
         rounds: z.number().int().positive().optional(),
       })
@@ -21,14 +21,14 @@ export const orderInput = z.object({
     .min(1)
     .max(50),
   billing: z.object({
-    name: z.string().trim().min(1),
-    line1: z.string().trim().min(1),
-    city: z.string().trim().min(1),
+    name: z.string().trim().min(1).max(120),
+    line1: z.string().trim().min(1).max(200),
+    city: z.string().trim().min(1).max(100),
     state: z.string().trim().min(2).max(2),
     zip: z.string().trim().min(5).max(10),
     phone: z.string().trim().max(30).optional(),
   }),
-  fflDealerId: z.string().optional(),
+  fflDealerId: z.uuid().optional(),
   payment: z.enum(["card", "ach"]),
   delivery: z.enum(["standard", "express"]).default("standard"),
   attested: z.literal(true),
@@ -68,7 +68,26 @@ type OrderRow = {
   order_events?: { status: OrderStatus; note: string | null; created_at: string }[];
 };
 
-const ORDER_SELECT = "*, order_items(slug, name, image, ffl, qty, rounds, unit_price), order_events(status, note, created_at)";
+/** Orders with their items and status events, filtered by parameterized fragments only. */
+function selectOrders(f: { id?: string; userId?: string; status?: OrderStatus; q?: string; limit?: number }) {
+  const sql = db();
+  const like = f.q ? `%${f.q.replace(/[\\%_]/g, (c) => "\\" + c)}%` : null;
+  return sql<OrderRow[]>`
+    select o.*,
+      coalesce((select json_agg(json_build_object('slug', i.slug, 'name', i.name, 'image', i.image, 'ffl', i.ffl,
+                  'qty', i.qty, 'rounds', i.rounds, 'unit_price', i.unit_price) order by i.id)
+                from order_items i where i.order_id = o.id), '[]'::json) as order_items,
+      coalesce((select json_agg(json_build_object('status', e.status, 'note', e.note, 'created_at', e.created_at) order by e.created_at)
+                from order_events e where e.order_id = o.id), '[]'::json) as order_events
+    from orders o
+    where true
+      ${f.id ? sql`and o.id = ${f.id}` : sql``}
+      ${f.userId ? sql`and o.user_id = ${f.userId}` : sql``}
+      ${f.status ? sql`and o.status = ${f.status}` : sql``}
+      ${like ? sql`and (o.id ilike ${like} or o.email ilike ${like})` : sql``}
+    order by o.created_at desc
+    limit ${f.limit ?? 100}`;
+}
 
 export function rowToOrder(r: OrderRow): Order {
   const events = [...(r.order_events ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
@@ -78,7 +97,6 @@ export function rowToOrder(r: OrderRow): Order {
     id: r.id,
     date: r.created_at,
     status: r.status,
-    email: r.email,
     items: (r.order_items ?? []).map((i) => ({
       slug: i.slug,
       qty: i.qty,
@@ -101,97 +119,96 @@ export function rowToOrder(r: OrderRow): Order {
   };
 }
 
-function newOrderId() {
-  return "CB" + String(Math.floor(10000 + Math.random() * 89999));
-}
+const newOrderId = () => "CB" + String(Math.floor(10000 + Math.random() * 89999));
 
-/** Validates against live prices/stock, then writes the order. */
+/**
+ * Places an order in one transaction: locks the products, re-checks prices,
+ * packs, stock and the FFL dealer against the database, reserves stock, and
+ * writes the order, its items and the first event. Any failure rolls it all back.
+ */
 export async function createOrder(input: OrderInput, viewer: Viewer | null): Promise<Order> {
-  const db = serviceClient();
-  const slugs = [...new Set(input.items.map((i) => i.slug))];
-  const { data: rows, error } = await db.from("products").select(PRODUCT_SELECT).in("slug", slugs).eq("active", true);
-  if (error) throw error;
-  const bySlug = new Map((rows as ProductRow[]).map((r) => [r.slug, r]));
-
-  const lines = input.items.map((i) => {
-    const row = bySlug.get(i.slug);
-    if (!row) throw new OrderError(409, `“${i.slug}” is no longer available.`);
-    const p = rowToProduct(row);
-    let unit = p.price;
-    if (p.packs?.length) {
-      const pack = p.packs.find((k) => k.rounds === i.rounds);
-      if (!pack) throw new OrderError(400, `Choose a valid round count for ${p.name}.`);
-      unit = pack.price;
-    }
-    if (row.stock < i.qty) throw new OrderError(409, `Only ${row.stock} left of ${p.name}.`);
-    return { row, p, qty: i.qty, rounds: i.rounds, unit };
-  });
-
-  const hasFirearm = lines.some((l) => l.p.ffl);
-  let ffl: { id: string; name: string; address: string } | null = null;
-  if (hasFirearm) {
-    if (!input.fflDealerId) throw new OrderError(400, "Choose an FFL dealer to receive the firearm.");
-    const { data: d } = await db.from("ffl_dealers").select("*").eq("id", input.fflDealerId).eq("active", true).maybeSingle();
-    if (!d) throw new OrderError(400, "That FFL dealer is not available.");
-    ffl = { id: d.id, name: d.name, address: dealerAddress(d) };
-  }
-
   const settings = await getSettings();
-  const subtotal = Math.round(lines.reduce((n, l) => n + l.unit * l.qty, 0) * 100) / 100;
-  const shipping = shippingFor(subtotal, settings.shipping, input.delivery);
-  const total = Math.round((subtotal + shipping) * 100) / 100;
+  const slugs = [...new Set(input.items.map((i) => i.slug))];
 
-  // Reserve stock first; roll back what was reserved if any line fails.
-  const reserved: { id: string; qty: number }[] = [];
-  for (const l of lines) {
-    const { data: okStock } = await db.rpc("decrement_stock", { p_id: l.row.id, n: l.qty });
-    if (!okStock) {
-      for (const r of reserved) {
-        const { data: cur } = await db.from("products").select("stock").eq("id", r.id).single();
-        if (cur) await db.from("products").update({ stock: cur.stock + r.qty }).eq("id", r.id);
+  const id = await db().begin(async (tx) => {
+    const rows = await tx<ProductRow[]>`
+      select p.*,
+             coalesce((select json_agg(json_build_object('rounds', k.rounds, 'price', k.price) order by k.rounds)
+                       from product_packs k where k.product_id = p.id), '[]'::json) as product_packs
+      from products p
+      where p.slug in ${tx(slugs)} and p.active
+      for update of p`;
+    const bySlug = new Map(rows.map((r) => [r.slug, r]));
+
+    const lines = input.items.map((i) => {
+      const row = bySlug.get(i.slug);
+      if (!row) throw new OrderError(409, `“${i.slug}” is no longer available.`);
+      const p = rowToProduct(row);
+      let unit = p.price;
+      if (p.packs?.length) {
+        const pack = p.packs.find((k) => k.rounds === i.rounds);
+        if (!pack) throw new OrderError(400, `Choose a valid round count for ${p.name}.`);
+        unit = pack.price;
       }
-      throw new OrderError(409, `${l.p.name} just sold out.`);
-    }
-    reserved.push({ id: l.row.id, qty: l.qty });
-  }
-
-  let id = newOrderId();
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const { error: insErr } = await db.from("orders").insert({
-      id,
-      user_id: viewer?.id ?? null,
-      email: input.email.toLowerCase(),
-      status: "placed",
-      subtotal,
-      shipping,
-      total,
-      billing: input.billing,
-      ffl_dealer_id: ffl?.id ?? null,
-      ffl_snapshot: ffl ? { name: ffl.name, address: ffl.address } : null,
-      payment_method: input.payment,
-      delivery: input.delivery,
-      attested_at: new Date().toISOString(),
+      return { row, p, qty: i.qty, rounds: i.rounds, unit };
     });
-    if (!insErr) break;
-    if (insErr.code !== "23505" || attempt === 4) throw insErr;
-    id = newOrderId();
-  }
 
-  const { error: itemErr } = await db.from("order_items").insert(
-    lines.map((l) => ({
-      order_id: id,
-      product_id: l.row.id,
-      slug: l.p.slug,
-      name: l.p.name,
-      image: l.p.image,
-      ffl: !!l.p.ffl,
-      qty: l.qty,
-      rounds: l.rounds ?? null,
-      unit_price: l.unit,
-    }))
-  );
-  if (itemErr) throw itemErr;
-  await db.from("order_events").insert({ order_id: id, status: "placed" });
+    let ffl: { id: string; name: string; address: string } | null = null;
+    if (lines.some((l) => l.p.ffl)) {
+      if (!input.fflDealerId) throw new OrderError(400, "Choose an FFL dealer to receive the firearm.");
+      const [d] = await tx`select * from ffl_dealers where id = ${input.fflDealerId} and active`;
+      if (!d) throw new OrderError(400, "That FFL dealer is not available.");
+      ffl = { id: d.id, name: d.name, address: dealerAddress(d as never) };
+    }
+
+    // Reserve stock (rows are locked, so the check and the decrement can't race).
+    const need = new Map<string, number>();
+    for (const l of lines) need.set(l.row.id, (need.get(l.row.id) ?? 0) + l.qty);
+    for (const [productId, qty] of need) {
+      const updated = await tx`update products set stock = stock - ${qty} where id = ${productId} and stock >= ${qty} returning id`;
+      if (!updated.length) {
+        const name = lines.find((l) => l.row.id === productId)!.p.name;
+        throw new OrderError(409, `Not enough stock left for ${name}.`);
+      }
+    }
+
+    const subtotal = Math.round(lines.reduce((n, l) => n + l.unit * l.qty, 0) * 100) / 100;
+    const shipping = shippingFor(subtotal, settings.shipping, input.delivery);
+    const total = Math.round((subtotal + shipping) * 100) / 100;
+
+    // Insert with a fresh id until one is free (no aborted statements inside the transaction).
+    let orderId = "";
+    for (let attempt = 0; attempt < 8 && !orderId; attempt++) {
+      const candidate = newOrderId();
+      const ins = await tx`
+        insert into orders (id, user_id, email, status, subtotal, shipping, total, billing, ffl_dealer_id, ffl_snapshot,
+                            payment_method, delivery, attested_at)
+        values (${candidate}, ${viewer?.id && viewer.id !== "owner" ? viewer.id : null}, ${input.email.toLowerCase()}, 'placed',
+                ${subtotal}, ${shipping}, ${total}, ${tx.json(input.billing)}, ${ffl?.id ?? null},
+                ${ffl ? tx.json({ name: ffl.name, address: ffl.address }) : null},
+                ${input.payment}, ${input.delivery}, now())
+        on conflict (id) do nothing
+        returning id`;
+      if (ins.length) orderId = candidate;
+    }
+    if (!orderId) throw new OrderError(503, "Could not allocate an order number. Try again.");
+
+    await tx`insert into order_items ${tx(
+      lines.map((l) => ({
+        order_id: orderId,
+        product_id: l.row.id,
+        slug: l.p.slug,
+        name: l.p.name,
+        image: l.p.image,
+        ffl: !!l.p.ffl,
+        qty: l.qty,
+        rounds: l.rounds ?? null,
+        unit_price: l.unit,
+      }))
+    )}`;
+    await tx`insert into order_events (order_id, status) values (${orderId}, 'placed')`;
+    return orderId;
+  });
 
   const order = await getOrderById(id);
   if (!order) throw new Error("Order was written but could not be read back.");
@@ -199,37 +216,18 @@ export async function createOrder(input: OrderInput, viewer: Viewer | null): Pro
 }
 
 export async function getOrderById(id: string): Promise<(Order & { userId: string | null }) | null> {
-  const { data, error } = await serviceClient().from("orders").select(ORDER_SELECT).eq("id", id).maybeSingle();
-  if (error) throw error;
-  if (!data) return null;
-  return { ...rowToOrder(data as OrderRow), userId: (data as OrderRow).user_id };
+  const [row] = await selectOrders({ id, limit: 1 });
+  return row ? { ...rowToOrder(row), userId: row.user_id } : null;
 }
 
 export async function listOrdersForUser(userId: string) {
-  const { data, error } = await serviceClient()
-    .from("orders")
-    .select(ORDER_SELECT)
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data as OrderRow[]).map(rowToOrder);
+  return (await selectOrders({ userId })).map(rowToOrder);
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────
 
 export async function listOrdersAdmin(opts: { status?: OrderStatus; q?: string; limit?: number }) {
-  let query = serviceClient()
-    .from("orders")
-    .select(ORDER_SELECT)
-    .order("created_at", { ascending: false })
-    .limit(opts.limit ?? 100);
-  if (opts.status) query = query.eq("status", opts.status);
-  // Strip PostgREST filter syntax before interpolating into .or().
-  const q = opts.q?.replace(/[^a-zA-Z0-9@._-]/g, "");
-  if (q) query = query.or(`id.ilike.%${q}%,email.ilike.%${q}%`);
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data as OrderRow[]).map(rowToOrder);
+  return (await selectOrders({ status: opts.status, q: opts.q?.trim().slice(0, 80) || undefined, limit: opts.limit ?? 100 })).map(rowToOrder);
 }
 
 export const orderUpdate = z.object({
@@ -240,19 +238,15 @@ export const orderUpdate = z.object({
 });
 
 export async function updateOrderAdmin(id: string, patch: z.infer<typeof orderUpdate>) {
-  const db = serviceClient();
   const current = await getOrderById(id);
   if (!current) return null;
-  const fields: Record<string, unknown> = {};
-  if (patch.status) fields.status = patch.status;
-  if (patch.carrier !== undefined) fields.carrier = patch.carrier;
-  if (patch.tracking !== undefined) fields.tracking = patch.tracking;
-  if (Object.keys(fields).length) {
-    const { error } = await db.from("orders").update(fields).eq("id", id);
-    if (error) throw error;
-  }
-  if (patch.status && patch.status !== current.status) {
-    await db.from("order_events").insert({ order_id: id, status: patch.status, note: patch.note ?? null });
-  }
+  await db().begin(async (tx) => {
+    if (patch.status) await tx`update orders set status = ${patch.status} where id = ${id}`;
+    if (patch.carrier !== undefined) await tx`update orders set carrier = ${patch.carrier} where id = ${id}`;
+    if (patch.tracking !== undefined) await tx`update orders set tracking = ${patch.tracking} where id = ${id}`;
+    if (patch.status && patch.status !== current.status) {
+      await tx`insert into order_events (order_id, status, note) values (${id}, ${patch.status}, ${patch.note ?? null})`;
+    }
+  });
   return getOrderById(id);
 }

@@ -1,6 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { hasSupabase } from "@/lib/supabase/config";
-import { publicClient } from "@/lib/supabase/clients";
+import { db, hasDatabase } from "@/lib/db";
 import { demoDealers, sortDealersByZip, type Dealer } from "@/lib/catalog";
 
 export const DEALERS_TAG = "dealers";
@@ -40,13 +39,12 @@ export async function getDealers(): Promise<Dealer[]> {
   "use cache";
   cacheTag(DEALERS_TAG);
   cacheLife("max"); // invalidated on admin writes via revalidateTag
-  if (!hasSupabase) return demoDealers;
+  if (!hasDatabase) return demoDealers;
   try {
-    const { data, error } = await publicClient().from("ffl_dealers").select("*").eq("active", true).order("name");
-    if (error) throw error;
-    return (data as DealerRow[]).map(rowToDealer);
+    const rows = await db()<DealerRow[]>`select * from ffl_dealers where active order by name`;
+    return rows.map(rowToDealer);
   } catch (e) {
-    console.error("[dealers] Supabase read failed; serving sample dealers.", e);
+    console.error("[dealers] database read failed; serving sample dealers.", e);
     return demoDealers;
   }
 }

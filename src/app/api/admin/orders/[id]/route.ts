@@ -1,4 +1,5 @@
 import { admin, adminWrite, body, fail, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { getOrderById, orderUpdate, updateOrderAdmin } from "@/lib/data/orders";
 import { demoAdminOrders } from "@/lib/data/demo-admin";
 
@@ -23,5 +24,6 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (isResponse(data)) return data;
   const order = await updateOrderAdmin(id, data);
   if (!order) return fail(404, "Order not found.");
+  await audit(gate.viewer.email, "order.update", id, data);
   return Response.json({ order });
 }

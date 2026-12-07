@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { body, fail, isResponse, notConnected } from "@/lib/api";
-import { hasSupabase } from "@/lib/supabase/config";
-import { serviceClient } from "@/lib/supabase/clients";
+import { db, hasDatabase } from "@/lib/db";
 
 const input = z.object({
   email: z.email().max(200),
@@ -18,10 +17,13 @@ const input = z.object({
 export async function POST(req: Request) {
   const data = await body(req, input);
   if (isResponse(data)) return data;
-  if (!hasSupabase) return notConnected();
-  const { error } = await serviceClient()
-    .from("subscribers")
-    .upsert({ email: data.email.toLowerCase(), country: data.country || null, source: data.source }, { onConflict: "email", ignoreDuplicates: true });
-  if (error) return fail(500, "Could not save your email. Please try again.");
+  if (!hasDatabase) return notConnected();
+  try {
+    await db()`insert into subscribers (email, country, source)
+               values (${data.email.toLowerCase()}, ${data.country || null}, ${data.source})
+               on conflict (email) do nothing`;
+  } catch {
+    return fail(500, "Could not save your email. Please try again.");
+  }
   return Response.json({ ok: true }, { status: 201 });
 }

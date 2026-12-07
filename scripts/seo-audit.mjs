@@ -4,7 +4,7 @@
 // Usage:  npm run seo:audit -- https://www.yourstore.com
 //         npm run seo:audit -- http://localhost:3000        (after npm run build && npm start)
 // Checks: status 200, title present and ≤ 60 chars, description 70–160 chars,
-// canonical matches the URL, no noindex on sitemap URLs, exactly one <h1>,
+// canonical matches the URL, no noindex on sitemap URLs, one main <h1> heading,
 // JSON-LD parses, Product pages carry offers + shipping details, every <img>
 // has alt, no duplicate titles/descriptions, every internal link resolves,
 // sitemap images load.
@@ -49,8 +49,15 @@ for (const path of urls) {
   else if (desc.length > 160 || desc.length < 70) flag(path, `description ${desc.length} chars (want 70–160)`);
   if (!canonical || new URL(canonical).pathname.replace(/\/$/, "") !== path.replace(/\/$/, "")) flag(path, `canonical ${canonical ?? "missing"}`);
   if (/<meta name="robots" content="[^"]*noindex/.test(html)) flag(path, "noindex on a sitemap URL");
-  const h1 = (html.match(/<h1[\s>]/g) || []).length;
-  if (h1 !== 1) flag(path, `${h1} <h1> tags`);
+  // Streaming can put the same heading in the HTML twice (a placeholder and the
+  // hidden content that replaces it); only one remains after load. What matters:
+  // at least one <h1>, and never two *different* main headings.
+  const h1Texts = [...html.matchAll(/<h1[\s>][\s\S]*?<\/h1>/g)].map((m) =>
+    [...new Set(unescape(m[0].replace(/<[^>]+>/g, " ")).split(/\s+/).filter(Boolean))].join(" ")
+  );
+  const distinctH1 = [...new Set(h1Texts)];
+  if (!h1Texts.length) flag(path, "no <h1>");
+  else if (distinctH1.length > 1) flag(path, `${distinctH1.length} different <h1> headings: ${distinctH1.join(" | ")}`);
   for (const m of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) {
     try {
       const j = JSON.parse(m[1]);

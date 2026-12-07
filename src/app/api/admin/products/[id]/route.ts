@@ -1,4 +1,5 @@
 import { admin, adminWrite, body, fail, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { deleteProduct, getProductAdmin, productInput, updateProduct } from "@/lib/data/admin";
 import { demoProducts } from "@/lib/data/demo-admin";
 
@@ -24,6 +25,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
   try {
     const product = await updateProduct(id, data);
     if (!product) return fail(404, "Product not found.");
+    await audit(gate.viewer.email, "product.update", id, { slug: data.slug, price: data.price, active: data.active });
     return Response.json({ product });
   } catch (e) {
     const msg = (e as { code?: string; message?: string }).code === "23505" ? "That slug is already used." : (e as Error).message;
@@ -37,5 +39,6 @@ export async function DELETE(_req: Request, ctx: Ctx) {
   if (isResponse(gate)) return gate;
   const { id } = await ctx.params;
   await deleteProduct(id);
+  await audit(gate.viewer.email, "product.delete", id);
   return Response.json({ ok: true });
 }

@@ -4,8 +4,8 @@ How the storefront, the admin backend, the API and the database connect.
 
 The API runs in two modes:
 
-- **Demo mode** (Supabase not configured): reads come from the built-in catalog in `src/lib/catalog.ts`, and writes return `503 supabase_not_configured`.
-- **Live mode:** everything reads from and writes to Supabase.
+- **Demo mode** (no `DATABASE_URL`): reads come from the built-in catalog in `src/lib/catalog.ts`, and writes return `503 database_not_configured`.
+- **Live mode:** everything reads from and writes to Neon Postgres as the least-privilege `store_app` role.
 
 Images are served from Cloudinary (the account set in `.env.local`, folder `storefront/`) through the loader in `src/lib/image-loader.ts`.
 
@@ -44,7 +44,7 @@ Every page runs `ViewerSync` (`components/boot.tsx`):
 
 ## 2. Admin backend — `src/app/admin/`
 
-The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no network calls. A request passes with a valid owner session (signed cookie from `/admin-login`) or, once Supabase is connected, a Supabase session cookie. Otherwise pages redirect to `/admin-login?next=…` and the API returns 401. Every `/api/admin/*` handler re-checks on the server with `adminGate`, which accepts the owner or a Supabase account with the admin role. The shell (`components/admin/admin-shell.tsx`) reads `GET /api/admin/session`: an expired session goes back to sign-in, and a non-admin sees a 403 page.
+The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no network calls. A request passes with a valid owner session (signed cookie from `/admin-login`) or a customer session cookie (`sid`). Otherwise pages redirect to `/admin-login?next=…` and the API returns 401. Every `/api/admin/*` handler re-checks on the server with `adminGate`, which accepts the owner or a customer account with the admin role (checked against the database). The shell (`components/admin/admin-shell.tsx`) reads `GET /api/admin/session`: an expired session goes back to sign-in, and a non-admin sees a 403 page.
 
 | Route | File | API |
 | --- | --- | --- |
@@ -69,7 +69,7 @@ The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no ne
 
 | Method | Path | Auth | Input | Returns |
 | --- | --- | --- | --- | --- |
-| GET | `/api/health` | — | — | `{ supabase, cloudinary, catalog: { source, products } }` |
+| GET | `/api/health` | — | — | `{ database: { configured, accounts }, ownerLogin, cloudinary, catalog: { source, products } }` (booleans only) |
 | GET | `/api/categories` | — | — | `{ categories[] }` with types and counts |
 | GET | `/api/products` | — | `category, type, q, brand=a,b, caliber=, min, max, sort, slugs=` | `{ count, products[] }` |
 | GET | `/api/products/:slug` | — | — | `{ product, related[] }` · 404 |
@@ -102,7 +102,7 @@ Admin routes need an admin session. In demo mode, GET returns sample data and wr
 
 | Method | Path | Input | Returns |
 | --- | --- | --- | --- |
-| GET | `/api/admin/session` | — | `{ email, via: "owner"|"supabase", demo }` |
+| GET | `/api/admin/session` | — | `{ email, via: "owner"|"account", demo }` |
 | GET | `/api/admin/stats` | — | `{ stats{ordersToday, revenue30d, byStatus, products, lowStock, customers}, recent[] }` |
 | GET / POST | `/api/admin/products` | POST: `productInput` (see `lib/data/admin.ts`) | `{ products[] }` / `201 { product }` |
 | GET / PATCH / DELETE | `/api/admin/products/:id` | PATCH: `productInput` (now including `summary`, `metaTitle`, `imageAlt`, `mpn`, `gtin`) | `{ product }` / `{ ok }` |
@@ -138,44 +138,42 @@ Catalog, dealer and settings writes call `revalidateTag(…, { expire: 0 })`, so
 | `auth.ts` | `getViewer`, `syncAdminRole` (ADMIN_EMAILS), `adminGate` | auth and admin routes |
 | `api.ts` | `ok`, `fail`, `notConnected`, `body(req, zod)`, `admin()`, `adminWrite()` | all route handlers |
 | `cloudinary.ts` | `listMedia`, `signUpload`, `deleteMedia`, `hasCloudinary` | `/api/admin/media*`, `/api/health` |
-| `supabase/clients.ts` | `publicClient` (cached reads), `sessionClient` (cookies), `serviceClient` (trusted writes) | data layer and auth |
-| `supabase/browser.ts` | `browserClient` | (available for realtime/client features) |
+| `db.ts` | `db()` (Neon client, store_app role, pooled), `hasDatabase`, `isUniqueViolation` | data layer, auth, audit |
+| `crypto.ts` | `hashPassword`, `verifyPassword`, `signToken`, `verifyToken` (Web Crypto) | auth, owner login |
+| `audit.ts` | `audit(actor, action, target, detail, ip)` → `audit_log` | admin writes, sign-ins |
+| `rate-limit.ts` | `failureLimiter`, `clientIp`, `isSecure` | sign-in, sign-up, owner login |
 | `image-loader.ts` | next/image loader that maps `/catalog/*` to Cloudinary `f_auto,q_auto` URLs | every `<Image>` |
 | `store.ts` | `useStore` (cart, wishlist, orders, `known` snapshots, `recentViewed`, `recentSearches`, `savedCheckout`), `lookupProduct`, `useProductLookup`, `linePrice`, `totals`, `cartCount` | client components |
 
-## 5. Database — `supabase/migrations/0001_init.sql`
+## 5. Database — Neon, `db/migrations/`
 
-| Table | Purpose | Row-level security |
+`0001_schema.sql` creates the tables; `0002_security.sql` grants the app role. Access for the site's role (`store_app`):
+
+| Table | Purpose | store_app may |
 | --- | --- | --- |
-| `categories`, `category_types` | departments and types | public read · admin write |
-| `products`, `product_packs` | catalog and ammo round-count pricing | active rows public · admin all |
-| `ffl_dealers` | transfer dealers for checkout | active rows public · admin all |
-| `profiles` | one per auth user, with `role` | own or admin read · admin update |
-| `orders`, `order_items`, `order_events` | orders, item snapshots, status timeline | own or admin read · writes via service role |
-| `wishlists` | saved products per user | own only |
-| `settings` | store, shipping and preview settings | public read · admin write |
-| `subscribers` (0003) | email list (international notify-me) | no public access · admin all (writes go through the service role) |
-| `authors` (0002) | guide writers and reviewers | public read · admin write |
-| `articles` (0002) | `/learn` guides: Markdown body, sources, changelog, related products, draft/published | published rows public · admin all |
+| `categories`, `category_types` | departments and types | read, write |
+| `products`, `product_packs` | catalog and ammo round-count pricing | read, write |
+| `ffl_dealers` | transfer dealers for checkout | read, write |
+| `users` | customer accounts (PBKDF2 hash, role, session_version) | read, insert, update — no delete |
+| `orders` | orders | read, insert, update — no delete |
+| `order_items`, `order_events` | item snapshots, status timeline | read, insert only |
+| `wishlists` | saved products per account | read, insert, delete |
+| `settings` | store, shipping and preview settings | read, insert, update |
+| `authors`, `articles` | `/learn` guides | read, write |
+| `subscribers` | email list (international notify-me) | read, insert |
+| `audit_log` | back-office actions and sign-ins | read, insert only |
+| `_migrations` | migration ledger | none |
 
-`0002_seo_learn.sql` also adds the `summary`, `meta_title`, `image_alt`, `mpn` and `gtin` columns to `products` and `meta_title`, `meta_description` and `intro` to `categories`. It replaces the products update trigger so that `updated_at`, the sitemap's lastmod, moves only on content edits, not on every stock decrement.
-
-`0003_delivery_subscribers.sql` adds `orders.delivery` (`standard` or `express`) and the `subscribers` table.
-
-Functions:
-
-- `is_admin()`
-- `decrement_stock(id, n)` (service role only)
-- `handle_new_user()`, which creates a profile on sign-up
-- `touch_updated_at()`
+store_app can't create, alter, drop or truncate anything. Triggers: `touch_product_content` moves `products.updated_at` (the sitemap's lastmod) only on content edits, not on stock decrements. `touch_updated_at` covers dealers and orders.
 
 ## 6. Scripts — `package.json`
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js |
-| `npm run db:migrate` | applies `supabase/migrations/*.sql` using `SUPABASE_DB_URL` |
-| `npm run db:seed` | upserts categories, products, packs, sample dealers and settings from `src/lib/catalog.ts` |
-| `npm run db:make-admin -- you@example.com` | promotes an existing account to admin |
+| `npm run db:migrate` | applies `db/migrations/*.sql` once each as the owner (`DATABASE_URL_UNPOOLED`), then re-applies the store_app grants |
+| `npm run db:seed` | upserts categories, products, packs, sample dealers, settings and the guides, as store_app |
+| `npm run db:make-admin -- you@example.com` | promotes an existing account to admin (and signs it out everywhere) |
+| `npm run admin:hash` | hashes a new owner password read from stdin |
 | `npm run cloudinary:upload` | uploads `public/catalog/**` to `storefront/catalog/` (pass words to upload only matching files) |
 | `npm run seo:audit -- <url>` | crawls the sitemap and fails on SEO problems (titles, snippets, canonicals, H1, JSON-LD, alt text, duplicates, broken links, images) |

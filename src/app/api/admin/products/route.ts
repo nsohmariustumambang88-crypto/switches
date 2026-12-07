@@ -1,4 +1,5 @@
 import { admin, adminWrite, body, fail, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { createProduct, listProductsAdmin, productInput } from "@/lib/data/admin";
 import { demoProducts } from "@/lib/data/demo-admin";
 
@@ -17,7 +18,9 @@ export async function POST(req: Request) {
   const data = await body(req, productInput);
   if (isResponse(data)) return data;
   try {
-    return Response.json({ product: await createProduct(data) }, { status: 201 });
+    const product = await createProduct(data);
+    await audit(gate.viewer.email, "product.create", product?.id, { slug: data.slug });
+    return Response.json({ product }, { status: 201 });
   } catch (e) {
     const msg = (e as { code?: string; message?: string }).code === "23505" ? "That slug is already used." : (e as Error).message;
     return fail(400, msg);

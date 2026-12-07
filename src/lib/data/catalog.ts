@@ -1,6 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { hasSupabase } from "@/lib/supabase/config";
-import { publicClient } from "@/lib/supabase/clients";
+import { db, hasDatabase } from "@/lib/db";
 import * as builtin from "@/lib/catalog";
 import type { Category, CategoryId, Product } from "@/lib/catalog";
 
@@ -80,9 +79,22 @@ export function rowToProduct(r: ProductRow): Product {
   };
 }
 
-export const PRODUCT_SELECT = "*, product_packs(rounds, price)";
+/** Products with their round-count packs as a JSON array (see rowToProduct). Parameterized filters only. */
+export function selectProducts(f: { active?: boolean; slugs?: string[]; id?: string } = {}) {
+  const sql = db();
+  return sql<ProductRow[]>`
+    select p.*,
+           coalesce((select json_agg(json_build_object('rounds', k.rounds, 'price', k.price) order by k.rounds)
+                     from product_packs k where k.product_id = p.id), '[]'::json) as product_packs
+    from products p
+    where true
+      ${f.active ? sql`and p.active` : sql``}
+      ${f.slugs ? sql`and p.slug in ${sql(f.slugs)}` : sql``}
+      ${f.id ? sql`and p.id = ${f.id}` : sql``}
+    order by p.sort, p.created_at`;
+}
 
-type Catalog = { categories: Category[]; products: Product[]; source: "supabase" | "builtin" };
+type Catalog = { categories: Category[]; products: Product[]; source: "database" | "builtin" };
 
 /** Whole public catalog, cached and tagged. Falls back to the built-in catalog. */
 export async function getCatalog(): Promise<Catalog> {
@@ -90,18 +102,17 @@ export async function getCatalog(): Promise<Catalog> {
   cacheTag(CATALOG_TAG);
   cacheLife("max"); // invalidated on admin writes via revalidateTag
 
-  if (!hasSupabase) {
+  if (!hasDatabase) {
     return { categories: builtin.categories, products: builtin.products, source: "builtin" };
   }
   try {
-    const db = publicClient();
+    const sql = db();
     const [cats, types, prods] = await Promise.all([
-      db.from("categories").select("*").order("sort"),
-      db.from("category_types").select("*").order("sort"),
-      db.from("products").select(PRODUCT_SELECT).eq("active", true).order("sort").order("created_at"),
+      sql`select * from categories order by sort`,
+      sql`select * from category_types order by sort`,
+      selectProducts({ active: true }),
     ]);
-    if (cats.error || types.error || prods.error) throw cats.error ?? types.error ?? prods.error;
-    const categories: Category[] = (cats.data ?? []).map((c) => ({
+    const categories: Category[] = cats.map((c) => ({
       id: c.id,
       name: c.name,
       short: c.short,
@@ -109,15 +120,15 @@ export async function getCatalog(): Promise<Catalog> {
       metaTitle: c.meta_title || undefined,
       metaDescription: c.meta_description || undefined,
       intro: c.intro || undefined,
-      types: (types.data ?? [])
+      types: types
         .filter((t) => t.category_id === c.id)
         .map((t) => ({ id: t.id, name: t.name })),
     }));
-    const products = (prods.data as ProductRow[]).map(rowToProduct);
+    const products = prods.map(rowToProduct);
     if (!categories.length) throw new Error("catalog tables are empty — run npm run db:seed");
-    return { categories, products, source: "supabase" };
+    return { categories, products, source: "database" };
   } catch (e) {
-    console.error("[catalog] Supabase read failed; serving the built-in catalog.", e);
+    console.error("[catalog] database read failed; serving the built-in catalog.", e);
     return { categories: builtin.categories, products: builtin.products, source: "builtin" };
   }
 }

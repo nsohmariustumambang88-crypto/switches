@@ -1,8 +1,8 @@
 /**
  * /learn guides: types, pillars, authors and the built-in starter guides.
  *
- * The built-in guides seed the Supabase `articles` table (npm run db:seed) and
- * serve the site in demo mode. Once Supabase is connected, guides are written
+ * The built-in guides seed the `articles` table (npm run db:seed) and
+ * serve the site in demo mode. Once the database is connected, guides are written
  * and edited in Admin → Learn and published without a deploy.
  *
  * Facts come from the manufacturers' own pages (cited under each guide) as of

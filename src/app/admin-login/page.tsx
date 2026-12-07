@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-/** /admin-login — the only way into /admin without a Supabase admin account. */
+/** /admin-login — the only way into /admin for the store owner (admin customer accounts can also sign in at /welcome). */
 export default function AdminLoginPage() {
   return (
     <main id="main" className="grid min-h-dvh place-items-center bg-ink px-4 py-16 text-primary-foreground">

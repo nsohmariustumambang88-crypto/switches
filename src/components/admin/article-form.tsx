@@ -126,7 +126,7 @@ export function ArticleForm({ article, authors, demo }: { article?: Article; aut
       className="grid gap-10 lg:grid-cols-12"
     >
       <div className="space-y-10 lg:col-span-8">
-        {demo && <Notice>Built-in guides are read-only. Connect Supabase to write and publish guides.</Notice>}
+        {demo && <Notice>Built-in guides are read-only. Connect the database to write and publish guides.</Notice>}
         {error && <Notice tone="error">{error}</Notice>}
 
         <Section title="Guide">

@@ -1,4 +1,5 @@
 import { admin, adminWrite, body, fail, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { createDealer, dealerInput, listDealersAdmin } from "@/lib/data/admin";
 import { demoAdminDealers } from "@/lib/data/demo-admin";
 
@@ -17,7 +18,9 @@ export async function POST(req: Request) {
   const data = await body(req, dealerInput);
   if (isResponse(data)) return data;
   try {
-    return Response.json({ dealer: await createDealer(data) }, { status: 201 });
+    const dealer = await createDealer(data);
+    await audit(gate.viewer.email, "dealer.create", dealer.id, { name: data.name });
+    return Response.json({ dealer }, { status: 201 });
   } catch (e) {
     return fail(400, (e as Error).message);
   }

@@ -1,4 +1,5 @@
 import { admin, adminWrite, body, fail, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { articleInput, createArticle, listArticlesAdmin, listAuthorsAdmin } from "@/lib/data/admin-articles";
 import { authors, builtinArticles } from "@/lib/learn";
 
@@ -24,7 +25,9 @@ export async function POST(req: Request) {
   const data = await body(req, articleInput);
   if (isResponse(data)) return data;
   try {
-    return Response.json({ article: await createArticle(data) }, { status: 201 });
+    const article = await createArticle(data);
+    await audit(gate.viewer.email, "guide.create", article?.id, { path: `${data.pillar}/${data.slug}`, status: data.status });
+    return Response.json({ article }, { status: 201 });
   } catch (e) {
     const msg = (e as { code?: string; message?: string }).code === "23505" ? "That topic already has a guide with this slug." : (e as Error).message;
     return fail(400, msg);

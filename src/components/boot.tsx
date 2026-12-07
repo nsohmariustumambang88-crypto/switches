@@ -3,7 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useServerInsertedHTML } from "next/navigation";
 import { useStore } from "@/lib/store";
-import { hasSupabase } from "@/lib/supabase/config";
+import { accountsEnabled } from "@/config/backend";
+import { SIGNED_IN_HINT } from "@/lib/cookies";
 import { readStorage, useBrowserValue } from "@/lib/use-browser-value";
 import { gsap, useGSAP, prefersReducedMotion } from "@/lib/gsap";
 import { site } from "@/config/site";
@@ -51,12 +52,12 @@ export function clearViewerCache() {
   } catch {}
 }
 
-/** @supabase/ssr stores the session in readable `sb-<ref>-auth-token` cookies. */
-const hasAuthCookie = () => /(?:^|;\s*)sb-[^=]+-auth-token/.test(document.cookie);
+/** The HttpOnly session cookie can't be read here; a readable hint cookie says whether one exists. */
+const hasAuthCookie = () => new RegExp(`(?:^|;\\s*)${SIGNED_IN_HINT}=1`).test(document.cookie);
 
 /**
  * Resolves the signed-in viewer with as little server work as possible:
- * - Supabase not configured → no request.
+ * - Accounts not configured (no database) → no request.
  * - No session cookie (most visitors) → signed out, no request.
  * - Session cookie → GET /api/auth/me, cached in this tab for 10 minutes;
  *   on a fresh lookup, server favorites (GET /api/wishlist) merge in.
@@ -64,7 +65,7 @@ const hasAuthCookie = () => /(?:^|;\s*)sb-[^=]+-auth-token/.test(document.cookie
 export function ViewerSync() {
   useEffect(() => {
     const store = useStore.getState();
-    if (!hasSupabase) {
+    if (!accountsEnabled) {
       store.setViewer(null, false);
       return;
     }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { revalidateTag } from "next/cache";
-import { serviceClient } from "@/lib/supabase/clients";
+import { db } from "@/lib/db";
 import { ARTICLES_TAG, rowToArticle, type ArticleRow } from "@/lib/data/articles";
 import { pillars } from "@/lib/learn";
 
@@ -50,59 +50,54 @@ function toRow(a: ArticleInput) {
 /** Fields whose change counts as a content update (moves dateModified and sitemap lastmod). */
 const CONTENT = ["title", "description", "body", "sources", "related_products", "cover"] as const;
 
+const isUuid = (id: string) => /^[0-9a-f-]{36}$/i.test(id);
+const jsonRow = (r: ReturnType<typeof toRow>, sql: ReturnType<typeof db>) => ({
+  ...r,
+  sources: sql.json(r.sources),
+  changelog: sql.json(r.changelog),
+});
+
 export async function listArticlesAdmin() {
-  const { data, error } = await serviceClient().from("articles").select("*").order("updated_at", { ascending: false });
-  if (error) throw error;
-  return (data as ArticleRow[]).map(rowToArticle);
+  return (await db()<ArticleRow[]>`select * from articles order by updated_at desc`).map(rowToArticle);
 }
 
 export async function listAuthorsAdmin() {
-  const { data, error } = await serviceClient().from("authors").select("slug, name").order("name");
-  if (error) throw error;
-  return data as { slug: string; name: string }[];
+  return db()<{ slug: string; name: string }[]>`select slug, name from authors order by name`;
 }
 
 export async function getArticleAdmin(id: string) {
-  const { data, error } = await serviceClient().from("articles").select("*").eq("id", id).maybeSingle();
-  if (error) throw error;
-  return data ? rowToArticle(data as ArticleRow) : null;
+  if (!isUuid(id)) return null;
+  const [row] = await db()<ArticleRow[]>`select * from articles where id = ${id}`;
+  return row ? rowToArticle(row) : null;
 }
 
 export async function createArticle(a: ArticleInput) {
+  const sql = db();
   const now = new Date().toISOString();
-  const { data, error } = await serviceClient()
-    .from("articles")
-    .insert({ ...toRow(a), updated_at: now, published_at: a.status === "published" ? now : null })
-    .select("id")
-    .single();
-  if (error) throw error;
+  const [row] = await sql`insert into articles ${sql({ ...jsonRow(toRow(a), sql), updated_at: now, published_at: a.status === "published" ? now : null } as never)} returning id`;
   revalidateTag(ARTICLES_TAG, expireNow);
-  return getArticleAdmin(data.id);
+  return getArticleAdmin(row.id);
 }
 
 export async function updateArticle(id: string, a: ArticleInput) {
-  const db = serviceClient();
-  const { data: old, error: readError } = await db.from("articles").select("*").eq("id", id).maybeSingle();
-  if (readError) throw readError;
+  if (!isUuid(id)) return null;
+  const sql = db();
+  const [old] = await sql<ArticleRow[]>`select * from articles where id = ${id}`;
   if (!old) return null;
   const row = toRow(a);
   const changed = CONTENT.some((k) => JSON.stringify(row[k] ?? null) !== JSON.stringify((old as Record<string, unknown>)[k] ?? null));
   const now = new Date().toISOString();
-  const { error } = await db
-    .from("articles")
-    .update({
-      ...row,
-      ...(changed ? { updated_at: now } : {}),
-      ...(a.status === "published" && !old.published_at ? { published_at: now } : {}),
-    })
-    .eq("id", id);
-  if (error) throw error;
+  await sql`update articles set ${sql({
+    ...jsonRow(row, sql),
+    ...(changed ? { updated_at: now } : {}),
+    ...(a.status === "published" && !old.published_at ? { published_at: now } : {}),
+  } as never)} where id = ${id}`;
   revalidateTag(ARTICLES_TAG, expireNow);
   return getArticleAdmin(id);
 }
 
 export async function deleteArticle(id: string) {
-  const { error } = await serviceClient().from("articles").delete().eq("id", id);
-  if (error) throw error;
+  if (!isUuid(id)) return;
+  await db()`delete from articles where id = ${id}`;
   revalidateTag(ARTICLES_TAG, expireNow);
 }

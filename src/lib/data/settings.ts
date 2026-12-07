@@ -1,6 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { hasSupabase } from "@/lib/supabase/config";
-import { publicClient } from "@/lib/supabase/clients";
+import { db, hasDatabase } from "@/lib/db";
 import { site } from "@/config/site";
 import { DEFAULT_SHIPPING, shippingCost, type Delivery, type ShippingSettings } from "@/lib/delivery";
 
@@ -27,19 +26,18 @@ export async function getSettings(): Promise<StoreSettings> {
   "use cache";
   cacheTag(SETTINGS_TAG);
   cacheLife("max"); // invalidated on admin writes via revalidateTag
-  if (!hasSupabase) return defaultSettings;
+  if (!hasDatabase) return defaultSettings;
   try {
-    const { data, error } = await publicClient().from("settings").select("key, value");
-    if (error) throw error;
+    const rows = await db()<{ key: string; value: object }[]>`select key, value from settings`;
     const merged = { ...defaultSettings } as Record<string, unknown>;
-    for (const row of data ?? []) {
+    for (const row of rows) {
       if (row.key in merged) {
         merged[row.key] = { ...(merged[row.key] as object), ...(row.value as object) };
       }
     }
     return merged as StoreSettings;
   } catch (e) {
-    console.error("[settings] Supabase read failed; using defaults.", e);
+    console.error("[settings] database read failed; using defaults.", e);
     return defaultSettings;
   }
 }

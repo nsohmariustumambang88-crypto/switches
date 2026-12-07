@@ -36,7 +36,7 @@ export type ClientViewer = {
 
 type State = {
   hydrated: boolean;
-  /** Supabase configured on the server (from /api/auth/me). */
+  /** Accounts available on the server (database connected; from /api/auth/me). */
   backend: boolean;
   viewer: ClientViewer;
   /** True once /api/auth/me has answered (or failed). */

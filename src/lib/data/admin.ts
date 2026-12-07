@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { revalidateTag } from "next/cache";
-import { serviceClient } from "@/lib/supabase/clients";
-import { CATALOG_TAG, PRODUCT_SELECT, rowToProduct, type ProductRow } from "@/lib/data/catalog";
+import { db } from "@/lib/db";
+import { CATALOG_TAG, rowToProduct, selectProducts } from "@/lib/data/catalog";
 import { DEALERS_TAG, rowToDealer, type DealerRow } from "@/lib/data/dealers";
 import { SETTINGS_TAG, type StoreSettings } from "@/lib/data/settings";
 import { ORDER_STATUSES } from "@/lib/data/orders";
@@ -74,46 +74,49 @@ function toRow(p: ProductInput) {
   };
 }
 
-async function writePacks(productId: string, packs: ProductInput["packs"]) {
-  const db = serviceClient();
-  await db.from("product_packs").delete().eq("product_id", productId);
-  if (packs.length) {
-    const { error } = await db.from("product_packs").insert(packs.map((k) => ({ product_id: productId, ...k })));
-    if (error) throw error;
-  }
+async function writePacks(tx: ReturnType<typeof db>, productId: string, packs: ProductInput["packs"]) {
+  await tx`delete from product_packs where product_id = ${productId}`;
+  if (packs.length) await tx`insert into product_packs ${tx(packs.map((k) => ({ product_id: productId, rounds: k.rounds, price: k.price })))}`;
 }
 
 export async function listProductsAdmin() {
-  const { data, error } = await serviceClient().from("products").select(PRODUCT_SELECT).order("sort").order("created_at");
-  if (error) throw error;
-  return (data as ProductRow[]).map(rowToProduct);
+  return (await selectProducts()).map(rowToProduct);
 }
 
 export async function getProductAdmin(id: string) {
-  const { data, error } = await serviceClient().from("products").select(PRODUCT_SELECT).eq("id", id).maybeSingle();
-  if (error) throw error;
-  return data ? rowToProduct(data as ProductRow) : null;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await selectProducts({ id });
+  return row ? rowToProduct(row) : null;
 }
 
 export async function createProduct(p: ProductInput) {
-  const { data, error } = await serviceClient().from("products").insert(toRow(p)).select("id").single();
-  if (error) throw error;
-  await writePacks(data.id, p.packs);
+  const row = toRow(p);
+  const id = await db().begin(async (tx) => {
+    const [created] = await tx`insert into products ${tx({ ...row, specs: tx.json(row.specs) } as never)} returning id`;
+    await writePacks(tx as never, created.id, p.packs);
+    return created.id as string;
+  });
   revalidateTag(CATALOG_TAG, expireNow);
-  return getProductAdmin(data.id);
+  return getProductAdmin(id);
 }
 
 export async function updateProduct(id: string, p: ProductInput) {
-  const { error } = await serviceClient().from("products").update(toRow(p)).eq("id", id);
-  if (error) throw error;
-  await writePacks(id, p.packs);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const row = toRow(p);
+  const found = await db().begin(async (tx) => {
+    const updated = await tx`update products set ${tx({ ...row, specs: tx.json(row.specs) } as never)} where id = ${id} returning id`;
+    if (!updated.length) return false;
+    await writePacks(tx as never, id, p.packs);
+    return true;
+  });
+  if (!found) return null;
   revalidateTag(CATALOG_TAG, expireNow);
   return getProductAdmin(id);
 }
 
 export async function deleteProduct(id: string) {
-  const { error } = await serviceClient().from("products").delete().eq("id", id);
-  if (error) throw error;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  await db()`delete from products where id = ${id}`;
   revalidateTag(CATALOG_TAG, expireNow);
 }
 
@@ -146,28 +149,25 @@ const dealerRow = (d: z.infer<typeof dealerInput>) => ({
 });
 
 export async function listDealersAdmin() {
-  const { data, error } = await serviceClient().from("ffl_dealers").select("*").order("name");
-  if (error) throw error;
-  return (data as DealerRow[]).map(rowToDealer);
+  return (await db()<DealerRow[]>`select * from ffl_dealers order by name`).map(rowToDealer);
 }
 
 export async function createDealer(d: z.infer<typeof dealerInput>) {
-  const { data, error } = await serviceClient().from("ffl_dealers").insert(dealerRow(d)).select("*").single();
-  if (error) throw error;
+  const [row] = await db()<DealerRow[]>`insert into ffl_dealers ${db()(dealerRow(d))} returning *`;
   revalidateTag(DEALERS_TAG, expireNow);
-  return rowToDealer(data as DealerRow);
+  return rowToDealer(row);
 }
 
 export async function updateDealer(id: string, d: z.infer<typeof dealerInput>) {
-  const { data, error } = await serviceClient().from("ffl_dealers").update(dealerRow(d)).eq("id", id).select("*").maybeSingle();
-  if (error) throw error;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await db()<DealerRow[]>`update ffl_dealers set ${db()(dealerRow(d))} where id = ${id} returning *`;
   revalidateTag(DEALERS_TAG, expireNow);
-  return data ? rowToDealer(data as DealerRow) : null;
+  return row ? rowToDealer(row) : null;
 }
 
 export async function deleteDealer(id: string) {
-  const { error } = await serviceClient().from("ffl_dealers").delete().eq("id", id);
-  if (error) throw error;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  await db()`delete from ffl_dealers where id = ${id}`;
   revalidateTag(DEALERS_TAG, expireNow);
 }
 
@@ -184,31 +184,31 @@ export type Customer = {
 };
 
 export async function listCustomers(): Promise<Customer[]> {
-  const db = serviceClient();
-  const [{ data: profiles, error }, { data: orders }] = await Promise.all([
-    db.from("profiles").select("*").order("created_at", { ascending: false }),
-    db.from("orders").select("user_id, total, status"),
-  ]);
-  if (error) throw error;
-  return (profiles ?? []).map((p) => {
-    const mine = (orders ?? []).filter((o) => o.user_id === p.id && o.status !== "cancelled");
-    return {
-      id: p.id,
-      email: p.email,
-      fullName: p.full_name,
-      role: p.role,
-      joined: p.created_at,
-      orders: mine.length,
-      spent: mine.reduce((n, o) => n + Number(o.total), 0),
-    };
-  });
+  const rows = await db()`
+    select u.id, u.email, u.full_name, u.role, u.created_at,
+           count(o.id) filter (where o.status <> 'cancelled')::int as orders,
+           coalesce(sum(o.total) filter (where o.status <> 'cancelled'), 0) as spent
+    from users u
+    left join orders o on o.user_id = u.id
+    group by u.id
+    order by u.created_at desc`;
+  return rows.map((r) => ({
+    id: r.id,
+    email: r.email,
+    fullName: r.full_name,
+    role: r.role,
+    joined: r.created_at,
+    orders: r.orders,
+    spent: Number(r.spent),
+  }));
 }
 
 export const roleInput = z.object({ role: z.enum(["customer", "admin"]) });
 
+/** Changes a role and signs that account out everywhere (session_version bump). */
 export async function setRole(id: string, role: "customer" | "admin") {
-  const { error } = await serviceClient().from("profiles").update({ role }).eq("id", id);
-  if (error) throw error;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return;
+  await db()`update users set role = ${role}, session_version = session_version + 1 where id = ${id}`;
 }
 
 // ── Dashboard ───────────────────────────────────────────────────────────
@@ -223,28 +223,28 @@ export type Stats = {
 };
 
 export async function getStats(): Promise<Stats> {
-  const db = serviceClient();
+  const sql = db();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
-  const [{ data: orders }, { data: prods }, { count: customers }] = await Promise.all([
-    db.from("orders").select("status, total, created_at").gte("created_at", since),
-    db.from("products").select("id, slug, name, stock, active"),
-    db.from("profiles").select("id", { count: "exact", head: true }),
+  const [orders, prods, [{ customers }]] = await Promise.all([
+    sql`select status, total, created_at from orders where created_at >= ${since}`,
+    sql`select id, slug, name, stock, active from products`,
+    sql`select count(*)::int as customers from users`,
   ]);
   const byStatus = Object.fromEntries(ORDER_STATUSES.map((s) => [s, 0])) as Stats["byStatus"];
-  for (const o of orders ?? []) byStatus[o.status as keyof Stats["byStatus"]]++;
+  for (const o of orders) byStatus[o.status as keyof Stats["byStatus"]]++;
   return {
-    ordersToday: (orders ?? []).filter((o) => o.created_at >= today.toISOString()).length,
-    revenue30d: (orders ?? []).filter((o) => o.status !== "cancelled").reduce((n, o) => n + Number(o.total), 0),
+    ordersToday: orders.filter((o) => o.created_at >= today.toISOString()).length,
+    revenue30d: orders.filter((o) => o.status !== "cancelled").reduce((n, o) => n + Number(o.total), 0),
     byStatus,
-    products: (prods ?? []).filter((p) => p.active).length,
-    lowStock: (prods ?? [])
+    products: prods.filter((p) => p.active).length,
+    lowStock: prods
       .filter((p) => p.active && p.stock < 5)
       .sort((a, b) => a.stock - b.stock)
       .slice(0, 8)
       .map((p) => ({ id: p.id, slug: p.slug, name: p.name, stock: p.stock })),
-    customers: customers ?? 0,
+    customers,
   };
 }
 
@@ -268,8 +268,12 @@ export const settingsInput = z.object({
 });
 
 export async function saveSettings(s: StoreSettings) {
-  const rows = Object.entries(s).map(([key, value]) => ({ key, value, updated_at: new Date().toISOString() }));
-  const { error } = await serviceClient().from("settings").upsert(rows);
-  if (error) throw error;
+  const sql = db();
+  await sql.begin(async (tx) => {
+    for (const [key, value] of Object.entries(s)) {
+      await tx`insert into settings (key, value, updated_at) values (${key}, ${tx.json(value)}, now())
+               on conflict (key) do update set value = excluded.value, updated_at = now()`;
+    }
+  });
   revalidateTag(SETTINGS_TAG, expireNow);
 }

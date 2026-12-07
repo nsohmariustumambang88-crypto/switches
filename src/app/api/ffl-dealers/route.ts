@@ -1,5 +1,5 @@
 import { getDealers } from "@/lib/data/dealers";
-import { hasSupabase } from "@/lib/supabase/config";
+import { hasDatabase } from "@/lib/db";
 
 /**
  * GET /api/ffl-dealers — every active FFL dealer as one static, CDN-cached
@@ -7,5 +7,5 @@ import { hasSupabase } from "@/lib/supabase/config";
  * with sortDealersByZip(). Admin edits invalidate it via the "dealers" tag.
  */
 export async function GET() {
-  return Response.json({ sample: !hasSupabase, dealers: await getDealers() });
+  return Response.json({ sample: !hasDatabase, dealers: await getDealers() });
 }

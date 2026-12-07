@@ -80,7 +80,7 @@ export default function MediaAdmin() {
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      {!backend && <div className="mb-6"><Notice>Browsing works now. Uploads and deletes unlock once Supabase (admin sign-in) is connected.</Notice></div>}
+      {!backend && <div className="mb-6"><Notice>Browsing works now. Uploads and deletes unlock once the database is connected.</Notice></div>}
       {error && <Notice tone="error">{error}</Notice>}
       {loading && !data && <Loading rows={3} />}
       {data && (

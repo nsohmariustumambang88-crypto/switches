@@ -40,7 +40,7 @@ function SettingsForm({ initial, demo }: { initial: StoreSettings; demo: boolean
   return (
     <form onSubmit={save} className="max-w-3xl space-y-10">
       <AdminTitle title="Settings" />
-      {demo && <Notice>Defaults from the code. Saving needs Supabase connected.</Notice>}
+      {demo && <Notice>Defaults from the code. Saving needs the database connected.</Notice>}
       <Section title="Store">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Store name" htmlFor="s-name"><TextInput id="s-name" required value={s.store.name} onChange={(e) => store("name", e.target.value)} /></Field>

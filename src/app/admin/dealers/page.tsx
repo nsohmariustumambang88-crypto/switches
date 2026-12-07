@@ -99,7 +99,7 @@ export default function DealersAdmin() {
       />
       {error && <Notice tone="error">{error}</Notice>}
       {loading && !data && <Loading />}
-      {data?.demo && <div className="mb-6"><Notice>Sample dealers (read-only). Connect Supabase to manage the real list.</Notice></div>}
+      {data?.demo && <div className="mb-6"><Notice>Sample dealers (read-only). Connect the database to manage the real list.</Notice></div>}
       {data && (
         <ul className="grid gap-3 md:grid-cols-2">
           {data.dealers.map((d) => (

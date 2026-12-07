@@ -2,7 +2,7 @@ import { demoDealers, demoOrders, getProduct, products } from "@/lib/catalog";
 import type { Stats } from "@/lib/data/admin";
 import { ORDER_STATUSES } from "@/lib/data/orders";
 
-/** Read-only admin data used before Supabase is connected. */
+/** Read-only admin data used before the database is connected. */
 export const demoProducts = () => products.map((p) => ({ ...p, id: p.slug, active: true, stock: 25 }));
 
 export const demoAdminOrders = () =>

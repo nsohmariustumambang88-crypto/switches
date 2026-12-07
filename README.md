@@ -1,6 +1,6 @@
 # Storefront and admin
 
-Next.js 16 (App Router, Cache Components) · Tailwind CSS 4 · shadcn/ui (Base UI) · GSAP 3 · Zustand · Supabase (Postgres + Auth) · Cloudinary.
+Next.js 16 (App Router, Cache Components) · Tailwind CSS 4 · shadcn/ui (Base UI) · GSAP 3 · Zustand · Neon Postgres · Cloudinary.
 
 A mobile-first storefront and admin backend for a licensed firearms retailer. The catalog is legal products only: handguns (shipped to an FFL), ammunition, FRT triggers, and parts & accessories.
 
@@ -26,7 +26,7 @@ Only source code, config, migrations, scripts and docs are tracked. These are de
 
 Images on a fresh clone load from Cloudinary once `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` is set. To re-upload, place the originals in `public/catalog/<department>/` and run `npm run cloudinary:upload`.
 
-Without Supabase keys the app runs in **demo mode**:
+Without `DATABASE_URL` the app runs in **demo mode**:
 
 - The storefront serves the built-in catalog.
 - Checkout saves orders in the browser only.
@@ -55,7 +55,7 @@ Autofill and speed features keep everything on the device:
 
 Hosting notes:
 
-- Supabase's free plan pauses a project after a week with no activity. Wake it from the dashboard; nothing here pings it.
+- Neon's free plan scales the database to zero when idle and wakes it on the next query (a short cold start). Nothing here pings it.
 - Vercel's Hobby (free) plan is for non-commercial use. A client's live store needs the Pro plan or another host.
 
 ## Back office access
@@ -65,7 +65,7 @@ Hosting notes:
 - **Three layers.** `src/proxy.ts` turns away any request without a session: pages redirect to `/admin-login`, and API calls get a 401. Every admin API handler checks again on the server (`adminGate` in `src/lib/auth.ts`). The admin shell sends an expired session back to sign-in.
 - **Owner login.** Sign in at `/admin-login` with `ADMIN_LOGIN_EMAIL` and the password whose hash is in `ADMIN_PASSWORD_HASH` (PBKDF2-SHA256, 310,000 iterations). The session is a signed, HttpOnly, Secure, SameSite=Strict cookie that lasts 12 hours. Five wrong attempts from one IP block it for 15 minutes.
 - **Changing the password.** Run `"new password" | npm run -s admin:hash` in PowerShell, then put the output in `.env.local` and in Vercel as `ADMIN_PASSWORD_HASH`. Changing `ADMIN_SESSION_SECRET` signs everyone out.
-- **Once Supabase is connected,** accounts listed in `ADMIN_EMAILS` that sign in through `/welcome` also get in. Signed-in customers who aren't admins see "Not an admin".
+- **Admin customer accounts:** accounts listed in `ADMIN_EMAILS` (or promoted with `npm run db:make-admin`) that sign in through `/welcome` also get in. Signed-in customers who aren't admins see "Not an admin".
 - **Security headers** on every page: no framing, nosniff, strict referrer policy, HSTS. Admin and auth responses are also `no-store` and `noindex`.
 
 ## Delivery
@@ -94,24 +94,35 @@ Set `NEXT_PUBLIC_SITE_URL` to the live domain (for example `https://www.yourstor
 
 - **Pillars:** buying online, handguns, ammunition, triggers, glossary. State-law pages are intentionally not included yet.
 - **Writing and publishing:** write, edit, draft and publish in Admin → Learn. Publishing needs no deploy, because a save refreshes the cached pages.
-- **Built-in starter guides:** eight guides ship in `src/lib/learn.ts`, written from the manufacturers' published specs. `npm run db:seed` copies them into Supabase once and never overwrites admin edits.
+- **Built-in starter guides:** eight guides ship in `src/lib/learn.ts`, written from the manufacturers' published specs. `npm run db:seed` copies them into the database once and never overwrites admin edits.
 - **"Updated" dates:** a guide's date only moves when its title, summary, body, sources or products change.
 
-## Connect Supabase (new project)
+## Database: Neon Postgres
 
-1. Create a new project at supabase.com for this store.
-2. Fill in `.env.local` (copy it from `.env.example` first):
-   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Settings → API.
-   - `SUPABASE_SERVICE_ROLE_KEY`: Settings → API. It's secret and used on the server only.
-   - `SUPABASE_DB_URL`: Settings → Database → Connection string → URI (session pooler). Used only by the scripts.
-   - `ADMIN_EMAILS`: your email. Matching accounts become admins when they sign up or sign in.
-3. Create the schema and seed the catalog:
-   ```bash
-   npm run db:migrate
-   npm run db:seed
-   ```
-4. Restart `npm run dev`. Create an account at `/welcome` with an `ADMIN_EMAILS` address, then open `/admin`. To promote someone else, run `npm run db:make-admin -- them@example.com`.
-5. Optional: in Supabase Auth settings, choose whether new accounts must confirm their email.
+The store's own Neon project is `switch-store` (AWS us-east-1, database `store`).
+
+**Security model**
+
+- **The browser never talks to the database.** Only server code does, through `src/lib/db.ts`, with parameterized queries only.
+- **Two roles:**
+  - `store_owner` owns the schema and is used only by `npm run db:migrate` from a developer machine (`DATABASE_URL_UNPOOLED`, never set on Vercel).
+  - The site runs as `store_app` (`DATABASE_URL`, pooled). It can't create, alter or drop anything. It can't delete orders or accounts. Order items, order events and the audit log are insert-only. It has no access to the migration ledger. `db/migrations/0002_security.sql` holds these grants, and every `db:migrate` re-applies them.
+- **Customer accounts:**
+  - Passwords are stored as PBKDF2-SHA256 hashes (310,000 iterations).
+  - Sessions are signed, HttpOnly, SameSite=Lax cookies that last 30 days.
+  - Each session carries a `session_version`. Changing an account's role bumps it, which signs that account out everywhere.
+  - Sign-in timing is the same whether or not an email is registered.
+  - Five wrong passwords from one IP block that IP for 15 minutes.
+- **Audit log.** Every back-office write, owner sign-in and customer sign-in (successful or failed) lands in `audit_log`, with the IP for sign-ins.
+- **Constraints.** CHECK constraints and foreign keys guard every table: formats, non-negative prices and stock, allowed statuses.
+
+**Setup on a new machine** (the project already exists):
+
+1. Copy `.env.example` to `.env.local` and fill in `DATABASE_URL` (store_app, pooled), `DATABASE_URL_UNPOOLED` (store_owner, direct), `SESSION_SECRET`, `NEXT_PUBLIC_ACCOUNTS=1` and `ADMIN_EMAILS`.
+2. Run `npm run db:migrate`, then `npm run db:seed`. Both are safe to re-run. Seeding runs as store_app.
+3. To promote an account: `npm run db:make-admin -- them@example.com`.
+
+Email confirmation and password reset are not built yet (no email provider is connected).
 
 ## Cloudinary
 
@@ -128,7 +139,8 @@ The account is whichever one `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` in `.env.local`
 - `src/lib/data/`: server data layer for catalog, dealers, settings, orders and admin.
 - `src/lib/catalog.ts`: built-in catalog and types. It's the seed source and the demo-mode fallback.
 - `src/lib/store.ts`: client cart, wishlist, local orders and product snapshots.
-- `src/proxy.ts`: locks `/admin` and `/api/admin` (owner session or Supabase session required); see Back office access.
+- `src/proxy.ts`: locks `/admin` and `/api/admin` (owner session or customer session required); see Back office access.
+- `src/lib/db.ts`: the Neon client. `src/lib/auth.ts`: customer accounts and the admin gate. `db/migrations/`: schema and role grants.
 - `src/app/globals.css`: the poster design system's tokens. The full design record (DESIGN.md) is kept with the project files outside this repo.
 
 ## Placeholders to replace before launch

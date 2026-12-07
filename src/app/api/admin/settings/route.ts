@@ -1,4 +1,5 @@
 import { admin, adminWrite, body, isResponse } from "@/lib/api";
+import { audit } from "@/lib/audit";
 import { getSettings } from "@/lib/data/settings";
 import { saveSettings, settingsInput } from "@/lib/data/admin";
 
@@ -16,5 +17,6 @@ export async function PUT(req: Request) {
   const data = await body(req, settingsInput);
   if (isResponse(data)) return data;
   await saveSettings(data);
+  await audit(gate.viewer.email, "settings.update", null, { shipping: data.shipping, preview: data.preview });
   return Response.json({ settings: data });
 }

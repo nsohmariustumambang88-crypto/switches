@@ -4,7 +4,7 @@
  * PLACEHOLDER DATA — prices, compare-at prices, ratings and review counts are
  * demonstration values, not the client's. Product names and specs were taken
  * from the supplied image filenames and manufacturer naming; the client must
- * verify every spec before launch. Replace this module with a Supabase query
+ * verify every spec before launch. The database (Neon) is seeded from this module
  * when the backend is wired; the exported helpers keep the same shape.
  *
  * Scope: legal products only. No machine-gun conversion devices.
@@ -29,9 +29,9 @@ export type Category = {
 export type Pack = { rounds: number; price: number };
 
 export type Product = {
-  /** Database id (present when loaded from Supabase). */
+  /** Database id (present when loaded from the database). */
   id?: string;
-  /** Admin-only fields (present when loaded from Supabase). */
+  /** Admin-only fields (present when loaded from the database). */
   active?: boolean;
   stock?: number;
   slug: string;
@@ -73,7 +73,7 @@ export type Product = {
   /** Compliance notice shown on the product page and in the cart. */
   notice?: string;
   trending?: boolean;
-  /** Last content edit (Supabase rows only) — drives sitemap lastmod. */
+  /** Last content edit (database rows only) — drives sitemap lastmod. */
   updatedAt?: string;
 };
 
@@ -1036,7 +1036,7 @@ export type OrderItem = {
   slug: string;
   qty: number;
   rounds?: number;
-  /** Snapshot at time of order (present for orders stored in Supabase). */
+  /** Snapshot at time of order (present for orders stored in the database). */
   name?: string;
   image?: string;
   unitPrice?: number;
@@ -1075,7 +1075,7 @@ export type Dealer = {
   active?: boolean;
 };
 
-// PLACEHOLDER dealers used until Supabase is connected (seeded into the DB by db:seed).
+// PLACEHOLDER dealers used until the database is connected (seeded into the DB by db:seed).
 export const demoDealers: Dealer[] = [
   { id: "ffl-1", name: "Demo Dealer — Range & Supply", address: "100 Sample Ave", city: "Austin", state: "TX", zip: "78701" },
   { id: "ffl-2", name: "Demo Dealer — Gunsmith Co.", address: "220 Example St", city: "Round Rock", state: "TX", zip: "78664" },
