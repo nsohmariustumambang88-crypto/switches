@@ -22,6 +22,8 @@ export function SiteFooter() {
                 </Link>
               </li>
             ))}
+            <li><Link href="/product/glock-19-gen6" className="hover:underline">Glock 19 Gen 6</Link></li>
+            <li><Link href="/shop/9mm-self-defense-ammo" className="hover:underline">9mm self-defense ammo</Link></li>
             <li><Link href="/shipping" className="hover:underline">Shipping &amp; delivery</Link></li>
           </ul>
         </nav>

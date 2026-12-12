@@ -91,7 +91,7 @@ export const categories: Category[] = [
     ],
     metaTitle: "Handguns for Sale: Glock & SIG Sauer Pistols",
     metaDescription:
-      "Shop Glock Gen6, V and Gen5 pistols and the SIG Sauer P365 family — full-size, compact and carry 9mm handguns shipped to your local FFL dealer.",
+      "Shop Glock Gen 6, V and Gen5 pistols and the SIG Sauer P365 family — full-size, compact and carry 9mm handguns shipped to your local FFL dealer.",
     intro:
       "Every handgun here ships to a federally licensed dealer (FFL) you pick at checkout. You complete ATF Form 4473 and the background check there, then take your pistol home. The range covers Glock's newest Gen6 and V models alongside the Gen5 and Gen4 pistols still in stock, plus the SIG Sauer P365, P365-XL and P365-XMACRO for concealed carry. Not sure which size fits you? Full-size pistols such as the Glock 17 are easiest to shoot well, compacts such as the Glock 19 split the difference, and slimline carry guns such as the Glock 43X and SIG P365 are the easiest to conceal.",
   },
@@ -118,7 +118,7 @@ export const categories: Category[] = [
     short: "Triggers",
     blurb: "Forced-reset triggers for AR-15 lowers",
     types: [{ id: "frt", name: "Forced reset" }],
-    metaTitle: "Forced Reset Triggers (FRT) for AR-15",
+    metaTitle: "FRT Triggers for AR-15: Forced Reset Triggers",
     metaDescription:
       "Rare Breed FRT-15L3 and FRT-15C3 forced reset triggers for Mil-Spec AR-15 lowers. Drop-in, 3-position selector, made in the USA. Check your state first.",
     intro:
@@ -590,15 +590,15 @@ const SHIPS_FFL = "Ships to the FFL dealer you choose at checkout, where you com
 const COPY: Record<string, Copy> = {
   // Handguns — new
   "glock-19-gen6": {
-    t: "Glock 19 Gen6 9mm Compact Pistol",
-    s: "Glock 19 Gen6 9mm compact: 15+1 rounds, 4.02″ barrel, optic-ready slide, flat-faced trigger and new Gen6 grip with palm swell. Ships to your FFL.",
+    t: "Glock 19 Gen 6 (Gen6) 9mm Compact Pistol",
+    s: "Glock 19 Gen 6 9mm compact: 15+1 rounds, 4.02″ barrel, optic-ready slide, flat-faced trigger and new Gen6 grip with palm swell. Ships to your FFL.",
     d: `The Glock 19 Gen6 keeps the size that made the G19 the default carry-and-duty 9mm — a 4.02″ barrel and 15-round magazine — and rebuilds the grip around your hand. A palm swell, thumb rest and the new Gen6 texture lock your grip in, and every Gen6 slide comes optic-ready from the factory.
 
 A flat-faced trigger puts your finger in the same place on every press, and the Safe Action system's three passive safeties disengage as you pull and reset when you let go. It weighs 20.11 oz without a magazine and is 7.28″ long, the same length as earlier G19s, but confirm your holster lists Gen6 before you carry it. ${SHIPS_FFL}`,
   },
   "glock-17-gen6": {
-    t: "Glock 17 Gen6 9mm Full-Size Pistol",
-    s: "Glock 17 Gen6 9mm full-size: 17+1 rounds, 4.49″ barrel, Gen6 optic-ready slide, flat-faced trigger and palm-swell grip. Ships to your FFL dealer.",
+    t: "Glock 17 Gen 6 (Gen6) 9mm Full-Size Pistol",
+    s: "Glock 17 Gen 6 9mm full-size: 17+1 rounds, 4.49″ barrel, Gen6 optic-ready slide, flat-faced trigger and palm-swell grip. Ships to your FFL dealer.",
     d: `The full-size Glock 17 in its Gen6 form: a 4.49″ barrel, 17-round magazine and a longer sight radius for easy accuracy at the range or on duty. Gen6 adds a palm swell, thumb rest and new grip texture, a factory optic-ready system and a flat-faced trigger for consistent finger placement.
 
 It weighs 21.16 oz without a magazine and measures 7.95″ long and 5.47″ tall. If you want one pistol to learn on, compete with and keep at home, the G17 is the benchmark. ${SHIPS_FFL}`,

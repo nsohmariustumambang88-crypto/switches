@@ -29,7 +29,11 @@ export async function PosterHero() {
         />
         <div className="col-span-12 mt-3 flex items-end justify-between gap-4 md:col-span-4 md:mt-0 md:block md:pb-3 md:text-right">
           <p className="max-w-[15rem] text-[0.8125rem] leading-snug text-ink-2 md:ml-auto md:text-sm">
-            The new Gen6 compact. Fifteen rounds, an optic-ready slide and a flat-faced trigger.
+            The new{" "}
+            <Link href={`/product/${FEATURED}`} className="font-bold text-ink underline underline-offset-2">
+              Glock 19 Gen 6
+            </Link>
+            . Fifteen rounds, an optic-ready slide and a flat-faced trigger.
           </p>
           <p className="shrink-0 text-right text-[0.8125rem] leading-tight font-extrabold uppercase md:mt-4 md:text-base">
             Ships to
@@ -177,13 +181,21 @@ export async function AmmoBanner() {
               Handgun, rifle, shotgun and rimfire, sold by the box or in bulk. Choose the
               round count on each product.
             </p>
-            <Link
-              href="/shop/ammunition"
-              className="group inline-flex h-12 items-center gap-2 rounded-lg bg-ground px-5 text-[0.9375rem] font-bold text-ink transition-colors hover:bg-surface-2"
-            >
-              Shop ammunition
-              <ArrowUpRight className="size-5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-            </Link>
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link
+                href="/shop/ammunition"
+                className="group inline-flex h-12 items-center gap-2 rounded-lg bg-ground px-5 text-[0.9375rem] font-bold text-ink transition-colors hover:bg-surface-2"
+              >
+                Shop ammunition
+                <ArrowUpRight className="size-5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              </Link>
+              <Link
+                href="/shop/9mm-self-defense-ammo"
+                className="inline-flex min-h-12 items-center text-[0.9375rem] font-bold underline decoration-[#b9b9b6] underline-offset-4 hover:decoration-current"
+              >
+                9mm self-defense ammo
+              </Link>
+            </div>
           </div>
         </div>
         <Reveal as="ul" className="grid grid-cols-3 items-end gap-3 md:col-span-7 md:gap-5">

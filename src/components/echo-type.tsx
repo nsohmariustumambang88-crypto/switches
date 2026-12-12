@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ElementType } from "react";
+import { Fragment, useRef, type ElementType } from "react";
 import { cn } from "@/lib/utils";
 import { gsap, SplitText, useGSAP, prefersReducedMotion } from "@/lib/gsap";
 
@@ -14,6 +14,20 @@ type Props = {
   delay?: number;
   id?: string;
 };
+
+/**
+ * Words never break inside, in either layer: the split letters are separate
+ * boxes, so without this a long word (SELF-DEFENSE) would wrap mid-word and
+ * the ink would fall out of register with its echo.
+ */
+function words(text: string) {
+  return text.split(" ").map((w, i, all) => (
+    <Fragment key={i}>
+      <span className="whitespace-nowrap">{w}</span>
+      {i < all.length - 1 && " "}
+    </Fragment>
+  ));
+}
 
 /**
  * The poster's signature: heavy black type with a grey echo knocked out
@@ -69,10 +83,10 @@ export function EchoType({
           echoClassName
         )}
       >
-        {text}
+        {words(text)}
       </span>
       <span data-ink className="relative block">
-        {text}
+        {words(text)}
       </span>
     </Tag>
   );

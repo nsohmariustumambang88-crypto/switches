@@ -19,6 +19,7 @@ Images are served from Cloudinary (the account set in `.env.local`, folder `stor
 | `/welcome` | `welcome/welcome-view.tsx` | — | `POST /api/auth/sign-in`, `POST /api/auth/sign-up` (then `?next=`) |
 | `/categories` | `categories/page.tsx` | built-in tile list | — |
 | `/shop/[category]` (`all`, `handguns`, `ammunition`, `triggers`, `parts`) | `shop/[category]/page.tsx` → `listing.tsx` | `getCategories`, `getCategory`, `getProducts` | filtering/sorting runs client-side; search arrives as `?q=`, type chip as `?type=` |
+| `/shop/9mm-self-defense-ammo` | `shop/9mm-self-defense-ammo/page.tsx` | `getProducts("ammunition")` filtered by `selfDefense9mm.matches` (`src/lib/collections.ts`) | curated landing page for the "9mm self defense ammo" search; any 9mm hollow point added in the admin appears automatically, FMJ never does |
 | `/product/[slug]` | `product/[slug]/page.tsx`, `product-buy.tsx` | `getProduct`, `getCategory`, `getRelated` | `POST/DELETE /api/wishlist` (signed in, via the heart) |
 | `/cart` | `cart/cart-view.tsx` | — | local store only |
 | `/checkout` | `checkout/checkout-view.tsx` | — | `GET /api/ffl-dealers` (static, sorted locally), `POST /api/orders` (local fallback on 503); pre-fills from this device's last checkout |

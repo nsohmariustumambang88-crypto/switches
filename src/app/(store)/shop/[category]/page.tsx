@@ -9,6 +9,7 @@ import { JsonLd } from "@/components/json-ld";
 import { RelatedGuides } from "@/components/learn/learn-teaser";
 import { getGuidesForCategory, getPillar } from "@/lib/data/articles";
 import { breadcrumbLd, itemListLd, shareCard } from "@/lib/seo";
+import { selfDefense9mm } from "@/lib/collections";
 import { Listing } from "./listing";
 import { StaticListing } from "./static-listing";
 
@@ -80,6 +81,13 @@ async function ShopContent({ category }: { category: string }) {
             </h2>
             <div className="space-y-4 text-[0.9375rem] leading-relaxed text-ink-2 md:col-span-7 md:col-start-6">
               <p>{cat.intro}</p>
+              {cat.id === "ammunition" && (
+                <p>
+                  <Link href={selfDefense9mm.path} className="font-bold text-ink underline underline-offset-2">
+                    Shop 9mm self-defense ammo
+                  </Link>
+                </p>
+              )}
               {pillar && (
                 <p>
                   <Link href={`/learn/${pillar.id}`} className="font-bold text-ink underline underline-offset-2">

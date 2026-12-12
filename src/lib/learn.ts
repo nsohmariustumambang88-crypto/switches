@@ -174,7 +174,7 @@ export const builtinArticles: Article[] = [
     slug: "glock-gen6-vs-v-vs-gen5",
     pillar: "handguns",
     title: "Glock Gen6 vs V vs Gen5: what changed and which to buy",
-    metaTitle: "Glock Gen6 vs V vs Gen5: Differences Explained",
+    metaTitle: "Glock Gen 6 vs V vs Gen5: Differences Explained",
     description:
       "Glock now builds Gen6 and V pistols. Compare the G19 and G17 Gen6, V and Gen5 on grip, optics, trigger and weight, and see which one fits you.",
     author: "editorial-team",

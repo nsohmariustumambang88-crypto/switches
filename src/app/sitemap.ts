@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getCategories, getProducts } from "@/lib/data/catalog";
 import { articlePath, getActivePillars, getArticles, getLearn } from "@/lib/data/articles";
 import { absolute, imageUrl } from "@/lib/seo";
+import { selfDefense9mm } from "@/lib/collections";
 
 /**
  * /sitemap.xml — every indexable page, with product images. `lastModified` is
@@ -31,6 +32,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
       lastModified: latest(products.filter((p) => p.category === c.id).map((p) => p.updatedAt)),
     })),
+    {
+      url: absolute(selfDefense9mm.path),
+      changeFrequency: "daily" as const,
+      priority: 0.8,
+      lastModified: latest(products.filter(selfDefense9mm.matches).map((p) => p.updatedAt)),
+    },
     ...products.map((p) => ({
       url: absolute(`/product/${p.slug}`),
       changeFrequency: "weekly" as const,

@@ -43,7 +43,7 @@ export default async function Home() {
       </div>
 
       <section aria-label="FRT triggers" className="mx-auto mt-14 max-w-[90rem] px-4 md:mt-24 md:px-6 lg:px-10">
-        <SectionHead title="FRT triggers" href="/shop/triggers" className="mb-4 md:mb-8" />
+        <SectionHead title="FRT triggers" href="/shop/triggers" linkLabel="All FRT triggers" className="mb-4 md:mb-8" />
         <ProductRail products={triggers.slice(0, 4)} />
       </section>
 
