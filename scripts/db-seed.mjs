@@ -23,7 +23,7 @@ const dealers = [
 ];
 
 const settings = {
-  store: { name: "CALIBER", tagline: "Licensed firearms, ammunition & parts", supportEmail: "support@example.com", supportPhone: "(000) 000-0000" },
+  store: { name: "Boreline Arms", tagline: "Licensed firearms, ammunition & parts", supportEmail: "support@borelinearms.com", supportPhone: "(000) 000-0000" },
   shipping: DEFAULT_SHIPPING,
   preview: { enabled: true },
 };

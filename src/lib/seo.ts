@@ -13,6 +13,15 @@ import { shippingCost, type ShippingSettings } from "@/lib/delivery";
 const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
 const folder = process.env.NEXT_PUBLIC_CLOUDINARY_FOLDER || "storefront";
 
+/**
+ * The brand share card (src/app/opengraph-image.png). When a page sets its own
+ * openGraph, Next replaces the parent's whole object, picture included, so
+ * every page without a picture of its own must pass this as `images`.
+ */
+export const shareCard = [
+  { url: "/opengraph-image.png", width: 1200, height: 630, alt: "Boreline Arms: licensed firearms, ammunition and parts" },
+];
+
 export const absolute = (path = "/") => (/^https?:\/\//.test(path) ? path : `${site.url}${path.startsWith("/") ? "" : "/"}${path}`);
 
 /** Cloudinary public id for a catalog path or stored id (null for full URLs). */
@@ -47,9 +56,11 @@ export function productTitle(p: Product) {
   const cal = p.caliber && !p.name.toLowerCase().includes(p.caliber.toLowerCase()) ? ` ${p.caliber}` : "";
   const word = TYPE_WORD[p.category];
   const t = `${p.name}${cal}${word && !p.name.toLowerCase().includes(word.toLowerCase()) ? ` ${word}` : ""}`;
-  // Budget 50 characters: the layout appends " — <store name>" (about 10 more).
-  return t.length > 50 ? p.name : t;
+  return t.length > TITLE_BUDGET ? p.name : t;
 }
+
+/** Characters left for a page title once the layout appends " — <short name>" (Google shows about 60). */
+export const TITLE_BUDGET = 60 - ` — ${site.shortName}`.length;
 
 export const clip = (s: string, n = 155) => {
   const t = s.replace(/\s+/g, " ").trim();
@@ -78,16 +89,21 @@ export function organizationLd(): Json {
     "@type": "Organization",
     "@id": ORG_ID,
     name: site.name,
+    alternateName: site.shortName,
     url: absolute("/"),
+    logo: { "@type": "ImageObject", url: absolute("/brand/icon-512.png"), width: 512, height: 512 },
+    slogan: site.slogan,
     description: site.description,
   };
 }
 
+/** WebSite name + alternateName are what Google shows as the site name in results. */
 export function websiteLd(): Json {
   return {
     "@type": "WebSite",
     "@id": SITE_ID,
     name: site.name,
+    alternateName: [site.shortName, "borelinearms.com"],
     url: absolute("/"),
     publisher: { "@id": ORG_ID },
     inLanguage: "en-US",

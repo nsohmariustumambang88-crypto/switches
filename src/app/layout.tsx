@@ -5,7 +5,7 @@ import { site } from "@/config/site";
 import { Toaster } from "@/components/ui/sonner";
 import { BootScript, StoreHydrator, ViewerSync } from "@/components/boot";
 import { JsonLd } from "@/components/json-ld";
-import { imageUrl, organizationLd, websiteLd } from "@/lib/seo";
+import { organizationLd, websiteLd } from "@/lib/seo";
 
 const archivo = Archivo({
   subsets: ["latin"],
@@ -16,18 +16,20 @@ const archivo = Archivo({
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: `${site.name} — ${site.tagline}`, template: `%s — ${site.name}` },
+  title: { default: `${site.name} — ${site.tagline}`, template: `%s — ${site.shortName}` },
   description: site.description,
   applicationName: site.name,
+  appleWebApp: { title: site.shortName },
   category: "shopping",
   // No canonical/og:url here: they would be inherited by every page. Each page sets its own.
+  // The share card is the file-based opengraph-image.png beside this layout; pages
+  // with their own picture (products, guides) override it.
   openGraph: {
     type: "website",
     siteName: site.name,
     locale: "en_US",
     title: `${site.name} — ${site.tagline}`,
     description: site.description,
-    images: [{ url: imageUrl("catalog/handguns/glock-19-gen6.png", { og: true }), width: 1200, height: 630, alt: "Glock 19 Gen6 9mm pistol" }],
   },
   twitter: { card: "summary_large_image" },
   robots: site.indexable

@@ -8,7 +8,7 @@ import { ListingSkeleton } from "@/components/skeletons";
 import { JsonLd } from "@/components/json-ld";
 import { RelatedGuides } from "@/components/learn/learn-teaser";
 import { getGuidesForCategory, getPillar } from "@/lib/data/articles";
-import { breadcrumbLd, itemListLd } from "@/lib/seo";
+import { breadcrumbLd, itemListLd, shareCard } from "@/lib/seo";
 import { Listing } from "./listing";
 import { StaticListing } from "./static-listing";
 
@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/shop/[category]">
   const { category } = await params;
   const path = `/shop/${category}`;
   if (category === "all") {
-    return { title: ALL.title, description: ALL.description, alternates: { canonical: path }, openGraph: { url: path } };
+    return { title: ALL.title, description: ALL.description, alternates: { canonical: path }, openGraph: { images: shareCard, url: path } };
   }
   const c = await getCategory(category);
   if (!c) return { title: "Shop" };
@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: PageProps<"/shop/[category]">
     title: c.metaTitle ?? c.name,
     description: c.metaDescription ?? c.blurb,
     alternates: { canonical: path },
-    openGraph: { url: path, title: c.metaTitle ?? c.name, description: c.metaDescription ?? c.blurb },
+    openGraph: { images: shareCard, url: path, title: c.metaTitle ?? c.name, description: c.metaDescription ?? c.blurb },
   };
 }
 

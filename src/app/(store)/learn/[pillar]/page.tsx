@@ -10,7 +10,7 @@ import { PageTitle } from "@/components/page-title";
 import { GuideGrid } from "@/components/learn/guide-card";
 import { ListingSkeleton } from "@/components/skeletons";
 import { JsonLd } from "@/components/json-ld";
-import { absolute, breadcrumbLd } from "@/lib/seo";
+import { absolute, breadcrumbLd, shareCard } from "@/lib/seo";
 
 export async function generateStaticParams() {
   return (await getActivePillars()).map((p) => ({ pillar: p.id }));
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/learn/[pillar]">)
     title: p.metaTitle,
     description: p.metaDescription,
     alternates: { canonical: `/learn/${p.id}` },
-    openGraph: { url: `/learn/${p.id}`, title: p.metaTitle, description: p.metaDescription },
+    openGraph: { images: shareCard, url: `/learn/${p.id}`, title: p.metaTitle, description: p.metaDescription },
   };
 }
 

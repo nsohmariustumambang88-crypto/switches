@@ -145,7 +145,8 @@ The account is whichever one `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` in `.env.local`
 
 ## Placeholders to replace before launch
 
-- **Store name:** "CALIBER" is a placeholder. Change it in Admin → Settings, plus the static copy in `src/config/site.ts`.
+- **Store name:** set to **Boreline Arms** (borelinearms.com) in `src/config/site.ts` and Admin → Settings. Logo files are in `public/brand/`; the favicon, Apple icon and share card are `src/app/icon.svg`, `favicon.ico`, `apple-icon.png` and `opengraph-image.png`. The brand rules are in DESIGN.md → Brand. Register the domain, then create the `support@borelinearms.com` mailbox.
+- **Support phone:** a placeholder. Change it in Admin → Settings and `src/config/site.ts`.
 - **Commercial data:** prices, ratings and review counts are placeholders. Edit them in Admin → Products after seeding.
 - **Product facts:** names and specs come from the supplied image filenames. The client must verify them.
 - **FFL dealers:** the three seeded dealers are samples. Manage the real list in Admin → FFL dealers.

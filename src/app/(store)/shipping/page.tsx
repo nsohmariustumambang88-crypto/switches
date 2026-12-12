@@ -6,14 +6,14 @@ import { PageBar } from "@/components/page-bar";
 import { PageTitle } from "@/components/page-title";
 import { NotifySignup } from "@/components/notify-signup";
 import { JsonLd } from "@/components/json-ld";
-import { breadcrumbLd } from "@/lib/seo";
+import { breadcrumbLd, shareCard } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Shipping & Delivery: Discreet, Fast-Track, US Only",
+  title: "Shipping: Discreet & Fast-Track Delivery, US Only",
   description:
     "Every order ships in a plain, unbranded box. Standard delivery within 3 days or Fast-track express. Firearms ship to your FFL; ammo and parts to your door.",
   alternates: { canonical: "/shipping" },
-  openGraph: { url: "/shipping" },
+  openGraph: { images: shareCard, url: "/shipping" },
 };
 
 const rule = "border-t-[3px] border-ink pt-4";

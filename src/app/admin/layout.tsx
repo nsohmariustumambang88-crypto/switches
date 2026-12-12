@@ -24,9 +24,9 @@ export default function AdminLayout({ children }: LayoutProps<"/admin">) {
         <div className="flex h-14 items-center justify-between px-4 md:h-auto md:flex-col md:items-start md:gap-1 md:px-5 md:pt-7 md:pb-6">
           <p className="relative isolate font-display text-[1.375rem] leading-none md:text-[1.75rem]">
             <span aria-hidden="true" className="echo-layer absolute inset-0 -z-10 text-ink-2 [--echo-x:-0.07em] [--echo-y:-0.06em]">
-              {site.name}
+              {site.wordmark}
             </span>
-            <span className="relative">{site.name}</span>
+            <span className="relative">{site.wordmark}</span>
           </p>
           <p className="label-caps text-echo">Admin</p>
         </div>

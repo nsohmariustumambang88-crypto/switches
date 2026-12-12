@@ -154,7 +154,7 @@ export function Splash() {
 
   if (done) return null;
 
-  const letters = site.name.split("");
+  const letters = site.wordmark.split("");
   return (
     <div
       ref={root}
@@ -164,9 +164,10 @@ export function Splash() {
       className="fixed inset-0 z-[100] flex cursor-pointer flex-col bg-ground px-6 [clip-path:inset(0_0_0_0)]"
     >
       <div className="flex flex-1 flex-col items-center justify-center">
-        <p className="relative isolate font-display text-[min(22vw,10rem)] uppercase">
+        {/* BORELINE sets 5.38em wide: size it to the viewport minus the 1.5rem gutters. */}
+        <p className="relative isolate font-display text-[length:min(calc((100vw-3rem)/5.45),10rem)] uppercase">
           <span data-splash-echo aria-hidden="true" className="echo-layer absolute inset-0 -z-10 text-echo">
-            {site.name}
+            {site.wordmark}
           </span>
           <span data-splash-word className="relative flex overflow-hidden">
             {letters.map((l, i) => (

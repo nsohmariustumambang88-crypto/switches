@@ -915,7 +915,7 @@ It is single-stage in both modes — about 4–4.5 lb in semi and 5.5–6 lb in 
 Single-stage in both modes, about 4–4.5 lb in semi and 5.5–6 lb in FRT. Requires a full-auto-profile (M16) bolt carrier group; H2 or H3 buffer recommended. Anti-walk pins and tools included.`,
   },
   "rare-breed-frt-15c3": {
-    t: "Rare Breed FRT-15C3 Two-Stage Forced Reset Trigger",
+    t: "Rare Breed FRT-15C3 2-Stage Forced Reset Trigger",
     s: "Rare Breed FRT-15C3: a forced reset trigger with a two-stage semi mode for Mil-Spec AR-15 lowers. 3-position ambi selector, made in USA.",
     d: `The FRT-15C3 is the two-stage member of Rare Breed's line: in semi-automatic mode it breaks like a two-stage trigger — take-up, then a defined wall — while forced reset mode stays single-stage. The 3-position ambidextrous selector switches between safe, semi and FRT.
 

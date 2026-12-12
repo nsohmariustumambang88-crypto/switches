@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { articlePath, getArticle, getArticles, getAuthor, getPillar, getRelatedArticles, readingMinutes } from "@/lib/data/articles";
 import { getProduct } from "@/lib/data/catalog";
 import { renderMarkdown } from "@/lib/markdown";
-import { absolute, breadcrumbLd, imageUrl, ORG_ID } from "@/lib/seo";
+import { absolute, breadcrumbLd, imageUrl, ORG_ID, shareCard } from "@/lib/seo";
 import type { Article } from "@/lib/learn";
 import type { Product } from "@/lib/catalog";
 import { PageBar } from "@/components/page-bar";
@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: PageProps<"/learn/[pillar]/[s
       publishedTime: a.publishedAt,
       modifiedTime: a.updatedAt,
       section: getPillar(a.pillar)?.name,
-      images: cover ? [{ url: imageUrl(cover.image, { og: true }), width: 1200, height: 630, alt: cover.alt }] : undefined,
+      images: cover ? [{ url: imageUrl(cover.image, { og: true }), width: 1200, height: 630, alt: cover.alt }] : shareCard,
     },
   };
 }

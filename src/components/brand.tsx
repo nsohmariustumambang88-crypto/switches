@@ -14,9 +14,9 @@ export function Wordmark({ className }: { className?: string }) {
         aria-hidden="true"
         className="echo-layer absolute inset-0 -z-10 text-echo [--echo-x:-0.07em] [--echo-y:-0.06em]"
       >
-        {site.name}
+        {site.wordmark}
       </span>
-      <span className="relative">{site.name}</span>
+      <span className="relative">{site.wordmark}</span>
     </Link>
   );
 }

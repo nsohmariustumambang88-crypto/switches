@@ -6,13 +6,14 @@ import { getProducts, getTrending } from "@/lib/data/catalog";
 import { RecentlyViewed } from "@/components/recently-viewed";
 import type { Metadata } from "next";
 import { site } from "@/config/site";
+import { shareCard } from "@/lib/seo";
 import { LearnTeaser } from "@/components/learn/learn-teaser";
 
 export const metadata: Metadata = {
   title: { absolute: `${site.name} — Glock & SIG Handguns, 9mm Ammo, FRT Triggers` },
   description: site.description,
   alternates: { canonical: "/" },
-  openGraph: { url: "/" },
+  openGraph: { images: shareCard, url: "/" },
 };
 
 export default async function Home() {

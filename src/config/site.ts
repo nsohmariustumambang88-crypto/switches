@@ -1,13 +1,21 @@
 /**
- * Store identity. PLACEHOLDER — the client's real store name, tagline and
- * contact details have not been provided yet. Change them here only; every
- * page reads from this file.
+ * Store identity: Boreline Arms (borelinearms.com). Every page reads from
+ * this file. The brand rules live in DESIGN.md → Brand; logo files are in
+ * public/brand and src/app (icon.svg, favicon.ico, apple-icon, opengraph-image).
+ * Contact details below are still placeholders.
  */
 export const site = {
-  name: "CALIBER",
-  /** Wordmark split used by the stacked poster lockup (last line renders grey). */
-  lockup: ["CALI", "BER"],
+  /** Full name: home title, schema.org, manifest, body copy. */
+  name: "Boreline Arms",
+  /** Short name: the page-title suffix (keeps titles within 60 characters) and the installed-app label. */
+  shortName: "Boreline",
+  /** The typographic wordmark: nav, splash, welcome and back office. */
+  wordmark: "BORELINE",
+  /** Stacked poster lockup (last line renders grey). */
+  lockup: ["BORE", "LINE", "ARMS"],
   tagline: "Licensed firearms, ammunition & parts",
+  /** Brand line: a sign-off, never a headline. */
+  slogan: "Straight down the line.",
   description:
     "Buy Glock and SIG Sauer handguns shipped to your local FFL, 9mm and rifle ammunition, Rare Breed forced reset triggers and parts from a licensed dealer.",
   /**
@@ -21,7 +29,7 @@ export const site = {
    * never compete with the real domain. Local builds count as production.
    */
   indexable: !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production",
-  supportEmail: "support@example.com", // PLACEHOLDER
+  supportEmail: "support@borelinearms.com", // create this mailbox once the domain is registered
   supportPhone: "(000) 000-0000", // PLACEHOLDER
   minimumAge: 21,
   /**

@@ -44,7 +44,10 @@ export function SiteFooter() {
             <li><Link href="/welcome" className="hover:underline">Sign in</Link></li>
           </ul>
         </nav>
-        <Lockup lines={site.lockup} className="text-[5.5rem] md:col-span-3 md:text-[6rem]" />
+        <div className="md:col-span-3">
+          <Lockup lines={site.lockup} className="text-[5.5rem] md:text-[6rem]" />
+          <p className="mt-4 text-right label-caps text-ink-2">{site.slogan}</p>
+        </div>
       </div>
       <div className="border-t border-ink/15">
         <p className="mx-auto max-w-[90rem] px-4 py-6 text-xs leading-relaxed text-ink-2 md:px-6 lg:px-10">

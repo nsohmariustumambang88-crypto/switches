@@ -6,7 +6,7 @@ import { PageBar } from "@/components/page-bar";
 import { PageTitle } from "@/components/page-title";
 import { GuideGrid } from "@/components/learn/guide-card";
 import { JsonLd } from "@/components/json-ld";
-import { absolute, breadcrumbLd } from "@/lib/seo";
+import { absolute, breadcrumbLd, shareCard } from "@/lib/seo";
 import { articlePath } from "@/lib/data/articles";
 
 export const metadata: Metadata = {
@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   description:
     "Practical buying guides from a licensed dealer: Glock Gen6 vs V, SIG P365 sizes, HST vs Gold Dot 9mm, forced reset triggers, FFL transfers and a glossary.",
   alternates: { canonical: "/learn" },
-  openGraph: { url: "/learn" },
+  openGraph: { images: shareCard, url: "/learn" },
 };
 
 /** /learn — the guides hub: topics (pillars), each with its guides. */

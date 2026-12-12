@@ -61,7 +61,7 @@ export function SnippetPreview({ title, slug, text, path = "product" }: { title:
   return (
     <div className="rounded-lg border border-ink/15 bg-surface p-4" aria-label="Search result preview">
       <p className="text-xs text-ink-2">{`yourstore.com › ${path} › ${slug || "…"}`}</p>
-      <p className="mt-1 text-[1.0625rem] leading-snug font-semibold text-[#1a0dab]">{clip(`${title} — ${site.name}`, 62)}</p>
+      <p className="mt-1 text-[1.0625rem] leading-snug font-semibold text-[#1a0dab]">{clip(`${title} — ${site.shortName}`, 62)}</p>
       <p className="mt-1 text-sm leading-relaxed text-ink-2">{clip(text.replace(/\s+/g, " "), 158) || "Add a short description."}</p>
     </div>
   );

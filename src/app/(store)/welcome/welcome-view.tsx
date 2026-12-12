@@ -121,7 +121,12 @@ export function WelcomeView() {
 
       <div className="mt-2 md:col-span-5 md:mt-0 md:flex md:flex-col md:justify-center">
         <p className="text-2xl leading-tight font-extrabold md:text-3xl">Welcome to</p>
-        <EchoType text={site.name} as="h1" className="mt-1 font-display text-[clamp(4.25rem,22vw,9rem)]" />
+        {/* The wordmark sets 5.38em wide: fit the phone gutters, then the five-column desktop cell. */}
+        <EchoType
+          text={site.wordmark}
+          as="h1"
+          className="mt-1 font-display text-[length:calc((100vw-2.5rem)/5.45)] md:text-[length:min(calc(7.6vw-0.75rem),8rem)]"
+        />
         <p className="mt-4 text-[0.9375rem] text-ink-2">{site.tagline}</p>
 
         <div className="hidden md:mt-12 md:block">

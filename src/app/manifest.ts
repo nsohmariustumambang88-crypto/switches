@@ -5,12 +5,16 @@ import { site } from "@/config/site";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: `${site.name} — ${site.tagline}`,
-    short_name: site.name,
+    short_name: site.shortName,
     description: site.description,
     start_url: "/",
     display: "standalone",
     background_color: "#cacac7",
     theme_color: "#cacac7",
-    icons: [{ src: "/favicon.ico", sizes: "any", type: "image/x-icon" }],
+    icons: [
+      { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png" },
+      { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png" },
+      { src: "/brand/boreline-mark.svg", sizes: "any", type: "image/svg+xml" },
+    ],
   };
 }

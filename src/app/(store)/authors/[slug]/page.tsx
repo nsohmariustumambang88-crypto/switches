@@ -7,7 +7,7 @@ import { PageTitle } from "@/components/page-title";
 import { GuideGrid } from "@/components/learn/guide-card";
 import { GuideSkeleton } from "@/components/skeletons";
 import { JsonLd } from "@/components/json-ld";
-import { absolute, breadcrumbLd, clip } from "@/lib/seo";
+import { absolute, breadcrumbLd, clip, shareCard } from "@/lib/seo";
 
 export async function generateStaticParams() {
   return (await getLearn()).authors.map((a) => ({ slug: a.slug }));
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/authors/[slug]">)
     title: `${a.name} — ${a.role}`,
     description: clip(a.bio),
     alternates: { canonical: `/authors/${a.slug}` },
-    openGraph: { url: `/authors/${a.slug}`, type: "profile" },
+    openGraph: { images: shareCard, url: `/authors/${a.slug}`, type: "profile" },
   };
 }
 
