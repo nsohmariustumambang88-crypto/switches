@@ -69,6 +69,26 @@ function SettingsForm({ initial, demo }: { initial: StoreSettings; demo: boolean
         </div>
         <p className="mt-2 text-xs text-ink-2">Orders are priced on the server with these settings; the cart shows an estimate. Delivery days appear on product pages, the shipping page and in Google&apos;s product data, so keep them achievable. United States only.</p>
       </Section>
+      <Section title="Firearm orders">
+        <label className="flex cursor-pointer items-start gap-3 text-[0.9375rem] font-medium">
+          <Checkbox
+            checked={s.firearms.online}
+            onCheckedChange={(c) => setS((x) => ({ ...x, firearms: { online: !!c } }))}
+            className="mt-0.5"
+          />
+          <span>
+            Take firearm orders (ship to FFL dealers)
+            <span className="block text-sm font-normal text-ink-2">
+              On: handguns can be ordered and buyers pick an FFL dealer at checkout. Off: the dealer list is hidden,
+              handguns show “Firearm orders paused” and can’t be added to the cart, and the server refuses any firearm
+              order. Ammunition, triggers and parts keep selling either way.
+            </span>
+          </span>
+        </label>
+        <p className="mt-3 text-sm font-semibold">
+          Currently {s.firearms.online ? "on" : "off"}{s.firearms.online !== initial.firearms.online && " (not saved yet)"}.
+        </p>
+      </Section>
       <Section title="Preview">
         <label className="flex cursor-pointer items-start gap-3 text-[0.9375rem] font-medium">
           <Checkbox checked={s.preview.enabled} onCheckedChange={(c) => setS((x) => ({ ...x, preview: { enabled: !!c } }))} className="mt-0.5" />

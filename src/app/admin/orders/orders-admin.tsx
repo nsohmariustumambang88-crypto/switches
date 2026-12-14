@@ -1,5 +1,6 @@
 "use client";
 
+import { paymentStatusLabel } from "@/lib/payments";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -90,6 +91,7 @@ export function OrdersAdmin() {
                 <span className="text-right font-bold tabular-nums md:order-last md:hidden">{money(o.total ?? 0)}</span>
                 <span className="col-span-2 truncate text-sm text-ink-2 md:col-span-1">
                   {o.email} · {o.items.length} item{o.items.length === 1 ? "" : "s"}
+                  {o.paymentStatus && o.paymentStatus !== "none" && <> · {paymentStatusLabel(o.paymentStatus)}</>}
                 </span>
                 <span className="hidden text-sm text-ink-2 md:block">{formatDayTime(o.date)}</span>
                 <span className="hidden text-right font-bold tabular-nums md:block">{money(o.total ?? 0)}</span>

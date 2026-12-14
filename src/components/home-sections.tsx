@@ -4,6 +4,7 @@ import { ArrowUpRight } from "lucide-react";
 import { img } from "@/config/site";
 import { money } from "@/lib/format";
 import { getCategories, getProduct, getProducts } from "@/lib/data/catalog";
+import { getSettings } from "@/lib/data/settings";
 import { getProduct as builtinProduct } from "@/lib/catalog";
 import { categoryGlyph } from "@/components/icons";
 import { EchoType } from "@/components/echo-type";
@@ -16,7 +17,10 @@ const FEATURED = "glock-19-gen6";
 
 /** The poster: the reference's grey print, re-set around one product. */
 export async function PosterHero() {
-  const p = (await getProduct(FEATURED)) ?? (await getProducts("handguns"))[0];
+  const [p, settings] = await Promise.all([
+    getProduct(FEATURED).then(async (x) => x ?? (await getProducts("handguns"))[0]),
+    getSettings(),
+  ]);
   if (!p) return null;
   return (
     <section aria-labelledby="hero-title" className="mx-auto max-w-[90rem] px-4 pt-2 md:px-6 md:pt-10 lg:px-10">
@@ -84,7 +88,7 @@ export async function PosterHero() {
             <SpecStrip items={p.strip} className="self-start md:self-end" />
             <div className="flex items-center gap-4">
               <p className="shrink-0 text-xl font-extrabold tabular-nums">{money(p.price)}</p>
-              <AddToCart product={p} size="lg" className="w-auto min-w-0 flex-1" />
+              <AddToCart product={p} size="lg" className="w-auto min-w-0 flex-1" orderable={settings.firearms.online} />
             </div>
           </div>
         </div>

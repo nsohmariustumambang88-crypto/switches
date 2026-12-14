@@ -10,6 +10,8 @@
  * Scope: legal products only. No machine-gun conversion devices.
  */
 
+import type { PaymentMethod, PaymentStatus } from "@/lib/payments";
+
 export type CategoryId = "handguns" | "ammunition" | "triggers" | "parts";
 
 export type Category = {
@@ -1057,8 +1059,15 @@ export type Order = {
   shipping?: number;
   total?: number;
   billing?: { name: string; line1: string; city: string; state: string; zip: string; phone?: string };
-  payment?: "card" | "ach";
+  payment?: PaymentMethod;
   delivery?: "standard" | "express";
+  /** Crypto payment (NOWPayments): status, the coin amount quoted and the one-time address. */
+  paymentStatus?: PaymentStatus;
+  paymentId?: string | null;
+  pay?: { amount: number; address: string };
+  paidAt?: string | null;
+  /** This browser only: the payment page link returned at checkout (carries its access token). */
+  payUrl?: string;
 };
 
 export type Dealer = {

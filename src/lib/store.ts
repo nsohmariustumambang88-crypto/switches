@@ -23,7 +23,8 @@ export type SavedCheckout = {
   phone: string;
   email: string;
   dealerId: string;
-  pay: "card" | "ach";
+  /** Coin last paid with (older saves may say card / ach). */
+  pay: string;
   delivery?: Delivery;
 };
 
@@ -41,6 +42,8 @@ type State = {
   viewer: ClientViewer;
   /** True once /api/auth/me has answered (or failed). */
   viewerChecked: boolean;
+  /** Firearm orders switched on in Admin → Settings (set by the store layout; not persisted). */
+  firearmsOnline: boolean;
   cart: CartLine[];
   wishlist: string[];
   orders: Order[];
@@ -59,6 +62,7 @@ type State = {
   clearRecentSearches: () => void;
   saveCheckout: (c: SavedCheckout | null) => void;
   setViewer: (v: ClientViewer, backend: boolean) => void;
+  setFirearmsOnline: (on: boolean) => void;
   add: (product: Product, rounds?: number, qty?: number) => void;
   setQty: (key: string, qty: number) => void;
   remove: (key: string) => void;
@@ -79,6 +83,7 @@ export const useStore = create<State>()(
       backend: false,
       viewer: null,
       viewerChecked: false,
+      firearmsOnline: true,
       cart: [],
       wishlist: [],
       orders: [],
@@ -101,6 +106,7 @@ export const useStore = create<State>()(
       clearRecentSearches: () => set({ recentSearches: [] }),
       saveCheckout: (c) => set({ savedCheckout: c }),
       setViewer: (viewer, backend) => set({ viewer, backend, viewerChecked: true }),
+      setFirearmsOnline: (on) => set({ firearmsOnline: on }),
       add: (product, rounds, qty = 1) =>
         set((s) => {
           const key = keyOf(product.slug, rounds);
@@ -182,6 +188,8 @@ export function totals(cart: CartLine[], find: (slug: string) => Product | undef
   const lines = cart.filter((l) => l.selected);
   const subtotal = lines.reduce((n, l) => n + linePrice(l, find) * l.qty, 0);
   const hasFirearm = lines.some((l) => find(l.slug)?.ffl);
+  const firearmsOnline = useStore.getState().firearmsOnline;
   const shipping = shippingCost(subtotal, SHIPPING, delivery);
-  return { lines, subtotal, shipping, total: subtotal + shipping, hasFirearm };
+  // A firearm in the selection while firearm orders are off blocks checkout.
+  return { lines, subtotal, shipping, total: subtotal + shipping, hasFirearm, firearmBlocked: hasFirearm && !firearmsOnline };
 }

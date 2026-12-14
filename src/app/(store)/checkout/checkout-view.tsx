@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, CreditCard, Landmark, Lock, MapPin, Package, Store, TriangleAlert, Zap } from "lucide-react";
+import { Ban, Bitcoin, Check, Lock, MapPin, Package, Store, TriangleAlert, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { dealerAddress, demoDealers, sortDealersByZip, type Dealer, type Order } from "@/lib/catalog";
-import { US_STATES, formatCard, formatExpiry, stateFromZip } from "@/lib/us";
+import { dealerAddress, sortDealersByZip, type Dealer, type Order } from "@/lib/catalog";
+import { US_STATES, stateFromZip } from "@/lib/us";
+import { COINS, coinInfo, type Coin } from "@/lib/payments";
 import { money } from "@/lib/format";
 import { SHIPPING, linePrice, totals, useProductLookup, useStore } from "@/lib/store";
 import { deliveryName, deliveryOptions, type Delivery } from "@/lib/delivery";
@@ -25,14 +27,6 @@ const STEPS = ["Shipping", "Payment", "Confirm"] as const;
 
 type Address = { name: string; line1: string; city: string; state: string; zip: string };
 
-/** Local-only order id + timestamp, used when the database isn't connected yet. */
-function newOrderStamp() {
-  return {
-    id: "CB" + String(Math.floor(10000 + Math.random() * 89999)),
-    now: new Date().toISOString(),
-  };
-}
-
 const field =
   "h-12 rounded-lg border-transparent bg-surface px-3.5 text-[0.9375rem] focus-visible:border-ink focus-visible:ring-0";
 
@@ -45,7 +39,10 @@ export function CheckoutView() {
   const clearSelected = useStore((s) => s.removeSelected);
   const find = useProductLookup();
   const [delivery, setDelivery] = useState<Delivery>("standard");
+  const firearmsOnline = useStore((s) => s.firearmsOnline);
+  const setFirearmsOnline = useStore((s) => s.setFirearmsOnline);
   const { lines, subtotal, shipping, total, hasFirearm } = totals(cart, find, delivery);
+  const firearmBlocked = hasFirearm && !firearmsOnline;
 
   const saved = useStore((s) => s.savedCheckout);
   const saveCheckout = useStore((s) => s.saveCheckout);
@@ -55,11 +52,12 @@ export function CheckoutView() {
   const [addr, setAddr] = useState<Address>({ name: "", line1: "", city: "", state: "", zip: "" });
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [allDealers, setAllDealers] = useState<Dealer[]>(demoDealers);
-  const [sampleDealers, setSampleDealers] = useState(true);
+  const [allDealers, setAllDealers] = useState<Dealer[]>([]);
+  const [sampleDealers, setSampleDealers] = useState(false);
+  const [dealersLoaded, setDealersLoaded] = useState(false);
   const [dealer, setDealer] = useState<string>("");
-  const [pay, setPay] = useState<"card" | "ach">("card");
-  const [card, setCard] = useState({ number: "", exp: "", cvc: "" });
+  const [pay, setPay] = useState<Coin>("btc");
+  const coin = coinInfo(pay)!;
   const [remember, setRemember] = useState(true);
   const [attest, setAttest] = useState(false);
   const [placing, setPlacing] = useState(false);
@@ -75,7 +73,7 @@ export function CheckoutView() {
       setPhone(saved.phone);
       setEmail(saved.email);
       setDealer(saved.dealerId);
-      setPay(saved.pay);
+      if (saved.pay === "btc" || saved.pay === "eth") setPay(saved.pay);
       if (saved.delivery) setDelivery(saved.delivery);
       if (saved.name && saved.line1 && saved.city && saved.state && saved.zip) setEditing(false);
     } else if (viewer?.fullName) {
@@ -83,18 +81,26 @@ export function CheckoutView() {
     }
   }
 
-  // GET /api/ffl-dealers once — a static, CDN-cached list; sorted by ZIP here.
+  // GET /api/ffl-dealers once, only when a firearm is being ordered — a static,
+  // CDN-cached list; sorted by ZIP here.
+  const needDealers = hasFirearm && firearmsOnline;
   useEffect(() => {
+    if (!needDealers) return;
     const ctrl = new AbortController();
     fetch("/api/ffl-dealers", { signal: ctrl.signal })
       .then((r) => r.json())
-      .then((d: { sample: boolean; dealers: Dealer[] }) => {
+      .then((d: { sample: boolean; paused?: boolean; dealers: Dealer[] }) => {
+        // The server is the authority: switched off since this page loaded.
+        if (d.paused) return setFirearmsOnline(false);
         setAllDealers(d.dealers);
         setSampleDealers(d.sample);
+        setDealersLoaded(true);
       })
       .catch(() => {});
     return () => ctrl.abort();
-  }, []);
+  }, [needDealers, setFirearmsOnline]);
+  // Firearm orders on, but no dealer has been added in the admin yet.
+  const noDealers = needDealers && dealersLoaded && allDealers.length === 0;
   const zip = addr.zip.replace(/\D/g, "").slice(0, 5);
   const dealers = useMemo(() => sortDealersByZip(allDealers, zip), [allDealers, zip]);
 
@@ -124,10 +130,12 @@ export function CheckoutView() {
 
   const next = () => {
     const errs: string[] = [];
+    if (firearmBlocked) errs.push("Firearm orders are paused right now. Go back to your cart and untick the firearm to check out the rest.");
     if (step === 0) {
       if (!addrComplete) errs.push("Enter your full billing and contact address.");
       if (!/^\S+@\S+\.\S+$/.test(contactEmail)) errs.push("Enter an email for order updates.");
-      if (hasFirearm && !dealer) errs.push("Choose an FFL dealer to receive the firearm.");
+      if (noDealers) errs.push("No FFL dealers are set up yet, so firearms can’t be ordered. Untick the firearm in your cart to check out the rest.");
+      else if (needDealers && !dealer) errs.push("Choose an FFL dealer to receive the firearm.");
       if (addrComplete) setEditing(false);
     }
     if (step === 2 && !attest) errs.push(`Confirm you are ${site.minimumAge} or older and legally allowed to buy these items.`);
@@ -141,7 +149,8 @@ export function CheckoutView() {
     void submit();
   };
 
-  // POST /api/orders. Falls back to a local-only order while the database isn't connected (503).
+  // POST /api/orders: the server prices the order, reserves stock and starts the
+  // NOWPayments payment; the response links to the payment page.
   const submit = async () => {
     setPlacing(true);
     try {
@@ -158,40 +167,19 @@ export function CheckoutView() {
           attested: true,
         }),
       });
-      const data = await res.json();
-      let order: Order;
-      if (res.ok) {
-        order = data.order;
-      } else if (res.status === 503) {
-        const { id, now } = newOrderStamp();
-        const ffl = dealers.find((d) => d.id === dealer);
-        order = {
-          id,
-          date: now,
-          status: "placed",
-          items: lines.map((l) => ({ slug: l.slug, qty: l.qty, rounds: l.rounds })),
-          ffl: hasFirearm && ffl ? { name: ffl.name, address: dealerAddress(ffl) } : undefined,
-          carrier: "Pending",
-          tracking: "—",
-          delivery,
-          events: [
-            { status: "placed", at: now },
-            { status: "shipped", at: null },
-            { status: "at-ffl", at: null },
-            { status: "complete", at: null },
-          ],
-        };
-      } else {
+      const data = (await res.json().catch(() => ({}))) as { order?: Order; payUrl?: string; error?: string };
+      if (!res.ok || !data.order || !data.payUrl) {
         setErrors([data.error ?? "Could not place the order."]);
         setPlacing(false);
         return;
       }
+      const order = data.order;
       placeOrder(order);
       clearSelected();
       // Remember (or forget) these details on this device for next time.
       saveCheckout(remember ? { ...addr, phone, email: contactEmail, dealerId: dealer, pay, delivery } : null);
-      toast.success("Order placed", { description: `Order #${order.id}` });
-      router.push(`/orders/${order.id}`);
+      toast.success("Order placed", { description: `Order #${order.id} — now send the ${coin.symbol} payment.` });
+      router.push(data.payUrl);
     } catch {
       setErrors(["Network error — check your connection and try again."]);
       setPlacing(false);
@@ -209,7 +197,7 @@ export function CheckoutView() {
   }
 
   const cta =
-    step === 0 ? "Continue to payment" : step === 1 ? "Review order" : `Pay now — ${money(total)}`;
+    step === 0 ? "Continue to payment" : step === 1 ? "Review order" : `Pay with ${coin.name} — ${money(total)}`;
 
   return (
     <>
@@ -249,6 +237,16 @@ export function CheckoutView() {
 
         <div className="grid gap-10 md:grid-cols-12 md:gap-12">
           <div className="space-y-8 md:col-span-7 lg:col-span-8">
+            {firearmBlocked && (
+              <div role="alert" className="flex gap-3 rounded-lg border border-ink p-4 text-sm leading-relaxed">
+                <Ban className="mt-0.5 size-5 shrink-0" />
+                <p>
+                  Firearm orders are paused right now.{" "}
+                  <Link href="/cart" className="font-bold underline underline-offset-2">Go back to your cart</Link> and
+                  untick the firearm to check out the rest; it stays saved there.
+                </p>
+              </div>
+            )}
             {step === 0 && (
               <>
                 <section aria-labelledby="addr-h">
@@ -324,13 +322,23 @@ export function CheckoutView() {
                   )}
                 </section>
 
-                {hasFirearm && (
+                {needDealers && (
                   <section aria-labelledby="ffl-h">
                     <h2 id="ffl-h" className="text-lg font-extrabold">FFL dealer</h2>
                     <p className="mt-1 mb-4 max-w-prose text-sm leading-relaxed text-ink-2">
                       Firearms ship to a licensed dealer, not to your home. Pick one near you; you’ll
                       complete Form 4473 and the background check when you collect.
                     </p>
+                    {noDealers && (
+                      <p role="status" className="rounded-lg border border-ink p-4 text-sm leading-relaxed">
+                        No FFL dealers are set up yet, so firearms can’t be ordered right now.{" "}
+                        <Link href="/cart" className="font-bold underline underline-offset-2">Untick the firearm in your cart</Link>{" "}
+                        to check out the rest.
+                      </p>
+                    )}
+                    {!dealersLoaded && (
+                      <p role="status" className="rounded-lg bg-surface p-4 text-sm text-ink-2">Loading dealers…</p>
+                    )}
                     <RadioGroup value={dealer} onValueChange={(v) => setDealer(v as string)} className="gap-2">
                       {dealers.map((d, i) => (
                         <Label
@@ -359,7 +367,7 @@ export function CheckoutView() {
                         </Label>
                       ))}
                     </RadioGroup>
-                    <p className="mt-3 text-xs text-ink-2">
+                    <p className={cn("mt-3 text-xs text-ink-2", (noDealers || !dealersLoaded) && "hidden")}>
                       {sampleDealers
                         ? "Sample dealers for the demo — real dealers load once the database is connected."
                         : "Sorted by your ZIP code. Don’t see your dealer? Contact us and we’ll add them."}
@@ -408,48 +416,38 @@ export function CheckoutView() {
 
             {step === 1 && (
               <section aria-labelledby="pay-h">
-                <h2 id="pay-h" className="mb-4 text-lg font-extrabold">Payment method</h2>
-                <RadioGroup value={pay} onValueChange={(v) => setPay(v as "card" | "ach")} className="gap-2">
-                  {(
-                    [
-                      ["card", "Credit / debit card", CreditCard],
-                      ["ach", "Bank transfer (ACH / eCheck)", Landmark],
-                    ] as const
-                  ).map(([id, label, Icon]) => (
+                <h2 id="pay-h" className="mb-1 text-lg font-extrabold">Pay with crypto</h2>
+                <p className="mb-4 text-sm text-ink-2">Choose the coin you’ll send. Card and bank payments aren’t available.</p>
+                <RadioGroup value={pay} onValueChange={(v) => setPay(v as Coin)} className="gap-2">
+                  {COINS.map((c) => (
                     <Label
-                      key={id}
+                      key={c.id}
                       className={cn(
-                        "flex cursor-pointer items-center gap-3 rounded-lg border p-4 text-[0.9375rem] font-semibold transition-colors",
-                        pay === id ? "border-ink bg-surface-2" : "border-transparent bg-surface hover:bg-surface-2"
+                        "flex cursor-pointer items-center gap-3 rounded-lg border p-4 transition-colors",
+                        pay === c.id ? "border-ink bg-surface-2" : "border-transparent bg-surface hover:bg-surface-2"
                       )}
                     >
-                      <RadioGroupItem value={id} />
-                      <Icon className="size-5" />
-                      {label}
+                      <RadioGroupItem value={c.id} />
+                      {c.id === "btc" ? (
+                        <Bitcoin className="size-5 shrink-0" />
+                      ) : (
+                        <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center text-base leading-none font-black">Ξ</span>
+                      )}
+                      <span className="min-w-0 flex-1 text-[0.9375rem] font-semibold">
+                        {c.name}
+                        <span className="ml-2 text-xs font-bold text-ink-2">{c.symbol}</span>
+                      </span>
                     </Label>
                   ))}
                 </RadioGroup>
-                {pay === "card" ? (
-                  <div className="mt-5 grid grid-cols-2 gap-3">
-                    <div className="col-span-2">
-                      <Label htmlFor="cc" className="mb-1.5 block text-xs font-bold text-ink-2">Card number</Label>
-                      <Input id="cc" name="cardnumber" inputMode="numeric" autoComplete="cc-number" placeholder="1234 1234 1234 1234" value={card.number} onChange={(e) => setCard({ ...card, number: formatCard(e.target.value) })} className={cn(field, "tabular-nums")} />
-                    </div>
-                    <div>
-                      <Label htmlFor="exp" className="mb-1.5 block text-xs font-bold text-ink-2">Expiry</Label>
-                      <Input id="exp" name="cc-exp" inputMode="numeric" autoComplete="cc-exp" placeholder="MM / YY" value={card.exp} onChange={(e) => setCard({ ...card, exp: formatExpiry(e.target.value) })} className={cn(field, "tabular-nums")} />
-                    </div>
-                    <div>
-                      <Label htmlFor="cvc" className="mb-1.5 block text-xs font-bold text-ink-2">CVC</Label>
-                      <Input id="cvc" name="cvc" inputMode="numeric" autoComplete="cc-csc" placeholder="123" maxLength={4} value={card.cvc} onChange={(e) => setCard({ ...card, cvc: e.target.value.replace(/\D/g, "").slice(0, 4) })} className={cn(field, "tabular-nums")} />
-                    </div>
-                  </div>
-                ) : (
-                  <p className="mt-5 text-sm leading-relaxed text-ink-2">You’ll link your bank account securely after placing the order.</p>
-                )}
+                <ol className="mt-5 space-y-2 text-sm leading-relaxed text-ink-2">
+                  <li><strong className="text-ink">1.</strong> Place the order. The next page shows the exact {coin.symbol} amount and a one-time address for this order.</li>
+                  <li><strong className="text-ink">2.</strong> Send that amount from any wallet or exchange, on {coin.network} only. Your wallet’s network fee is on top.</li>
+                  <li><strong className="text-ink">3.</strong> The order is confirmed as soon as the payment clears on the network; the payment page updates on its own.</li>
+                </ol>
                 <p className="mt-4 flex items-center gap-2 text-xs text-ink-2">
                   <Lock className="size-3.5" />
-                  Demo checkout — no payment processor is connected and no card is charged.
+                  Payments are processed by NOWPayments. We never see your wallet’s keys.
                 </p>
               </section>
             )}
@@ -476,7 +474,7 @@ export function CheckoutView() {
                   )}
                   <div className="rounded-lg bg-surface p-4">
                     <dt className="label-caps text-ink-2">Payment</dt>
-                    <dd className="mt-2">{pay === "card" ? "Credit / debit card" : "Bank transfer (ACH)"}</dd>
+                    <dd className="mt-2">{coin.name} ({coin.symbol}) · {money(total)}</dd>
                   </div>
                   <div className="rounded-lg bg-surface p-4">
                     <dt className="label-caps text-ink-2">Delivery</dt>
@@ -535,7 +533,7 @@ export function CheckoutView() {
               <div className="fixed inset-x-0 bottom-0 z-30 bg-ground/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md md:static md:mt-6 md:bg-transparent md:p-0 md:backdrop-blur-none">
                 <Button size="xl" className="w-full" onClick={next} disabled={placing}>
                   {step === 2 && <Lock className="size-4" />}
-                  {placing ? "Placing order…" : cta}
+                  {placing ? "Starting payment…" : cta}
                 </Button>
               </div>
             </div>

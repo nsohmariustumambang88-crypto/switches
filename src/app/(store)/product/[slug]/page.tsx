@@ -140,7 +140,7 @@ async function ProductContent({ slug }: { slug: string }) {
           <h1 className="font-display text-[2.375rem] leading-[0.92] md:text-[3.25rem]">{p.name}</h1>
           <Rating value={p.rating} count={p.reviews} className="mt-4 text-sm" />
 
-          <ProductBuy product={p} />
+          <ProductBuy product={p} firearmsOnline={settings.firearms.online} />
 
           <div className="mt-6 max-w-prose space-y-3 text-[0.9375rem] leading-relaxed text-ink-2">
             {p.description.split(/\n\s*\n/).map((para, i) => (
@@ -178,7 +178,12 @@ async function ProductContent({ slug }: { slug: string }) {
               </AccordionTrigger>
               <AccordionContent className="text-sm leading-relaxed text-ink-2">
                 <div className="space-y-2">
-                  {p.ffl ? (
+                  {p.ffl && !settings.firearms.online ? (
+                    <p>
+                      Firearm orders are paused right now. When they reopen, firearms ship only to a licensed FFL
+                      dealer you choose at checkout, where you complete ATF Form 4473 and the background check.
+                    </p>
+                  ) : p.ffl ? (
                     <p>
                       Choose a licensed FFL dealer at checkout. We ship to them; you collect the firearm
                       after completing ATF Form 4473 and the background check. Dealers may charge a

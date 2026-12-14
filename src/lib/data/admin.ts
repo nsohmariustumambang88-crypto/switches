@@ -265,6 +265,7 @@ export const settingsInput = z.object({
     expressDays: z.number().int().min(1).max(14),
   }),
   preview: z.object({ enabled: z.boolean() }),
+  firearms: z.object({ online: z.boolean() }),
 });
 
 export async function saveSettings(s: StoreSettings) {

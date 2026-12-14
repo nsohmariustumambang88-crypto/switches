@@ -9,7 +9,9 @@ import { cn } from "@/lib/utils";
 import { getOrder, type Order, type Product } from "@/lib/catalog";
 import { formatDay, formatDayTime, money } from "@/lib/format";
 import { lookupProduct, useProductLookup, useStore } from "@/lib/store";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { paymentName, paymentOpen, paymentStatusLabel, type PaymentStatus } from "@/lib/payments";
+import type { OrderStatus } from "@/lib/catalog";
 import { gsap, useGSAP, prefersReducedMotion } from "@/lib/gsap";
 import { PageBar } from "@/components/page-bar";
 import { EchoType } from "@/components/echo-type";
@@ -37,7 +39,26 @@ export function TrackView({ id }: { id: string }) {
     };
   }, [viewer, id]);
 
-  const order = remote ?? mine ?? getOrder(id);
+  // Guest checkout: the payment link's token reads the live order and payment status.
+  const [live, setLive] = useState<{ status: OrderStatus; paymentStatus: PaymentStatus } | null>(null);
+  const payUrl = mine?.payUrl;
+  useEffect(() => {
+    if (viewer || !payUrl) return;
+    let cancelled = false;
+    const t = new URL(payUrl, window.location.origin).searchParams.get("t") ?? "";
+    fetch(`/api/orders/${encodeURIComponent(id)}/payment?t=${encodeURIComponent(t)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { payment: { status: OrderStatus; paymentStatus: PaymentStatus } } | null) => {
+        if (!cancelled && d) setLive({ status: d.payment.status, paymentStatus: d.payment.paymentStatus });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [viewer, payUrl, id]);
+
+  const base = remote ?? mine ?? getOrder(id);
+  const order = base && live && !remote ? { ...base, ...live } : base;
   const line = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLOListElement>(null);
 
@@ -108,6 +129,16 @@ export function TrackView({ id }: { id: string }) {
           <EchoType text={`#${order.id}`} as="h1" className="font-display text-[clamp(3.5rem,17vw,9rem)]" />
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <StatusChip status={order.status} ffl={ffl} />
+            {order.paymentStatus && order.paymentStatus !== "none" && (
+              <span className="inline-flex h-7 items-center rounded-lg bg-surface px-2.5 text-xs font-bold">
+                {paymentName(order.payment)} · {paymentStatusLabel(order.paymentStatus)}
+              </span>
+            )}
+            {paymentOpen(order.paymentStatus) && !cancelled && (
+              <Link href={order.payUrl ?? `/orders/${order.id}/pay`} className={buttonVariants({ size: "sm" })}>
+                Complete payment
+              </Link>
+            )}
             <Button variant="outline" size="sm" onClick={buyAgain}>
               <RotateCcw /> Buy again
             </Button>
@@ -117,7 +148,9 @@ export function TrackView({ id }: { id: string }) {
           </div>
           {mineOrder && !cancelled && (
             <p className="mt-4 max-w-prose rounded-lg bg-surface p-4 text-sm leading-relaxed">
-              Thanks — your order is in. We’ll email tracking details once it ships.
+              {paymentOpen(order.paymentStatus)
+                ? "Your order is reserved. It’s confirmed once your crypto payment clears."
+                : "Thanks — your order is in. We’ll email tracking details once it ships."}
               {ffl && " Your FFL dealer will contact you when the firearm arrives."}
             </p>
           )}

@@ -50,7 +50,6 @@ Autofill and speed features keep everything on the device:
 - remembered checkout details, with an opt-out at checkout
 - recent searches and recently viewed products
 - ZIP→state lookup, done offline
-- formatted card fields
 - browser autofill tokens on every form field
 
 Hosting notes:
@@ -118,7 +117,7 @@ The store's own Neon project is `switch-store` (AWS us-east-1, database `store`)
 
 **Setup on a new machine** (the project already exists):
 
-1. Copy `.env.example` to `.env.local` and fill in `DATABASE_URL` (store_app, pooled), `DATABASE_URL_UNPOOLED` (store_owner, direct), `SESSION_SECRET`, `NEXT_PUBLIC_ACCOUNTS=1` and `ADMIN_EMAILS`.
+1. Copy `.env.example` to `.env.local` and fill in `DATABASE_URL` (store_app, pooled), `DATABASE_URL_UNPOOLED` (store_owner, direct), `SESSION_SECRET`, `NEXT_PUBLIC_ACCOUNTS=1`, `ADMIN_EMAILS`, `NOWPAYMENTS_API_KEY` and `NOWPAYMENTS_IPN_SECRET`.
 2. Run `npm run db:migrate`, then `npm run db:seed`. Both are safe to re-run. Seeding runs as store_app.
 3. To promote an account: `npm run db:make-admin -- them@example.com`.
 
@@ -150,7 +149,8 @@ The account is whichever one `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` in `.env.local`
 - **Commercial data:** prices, ratings and review counts are placeholders. Edit them in Admin → Products after seeding.
 - **Product facts:** names and specs come from the supplied image filenames. The client must verify them.
 - **FFL dealers:** the three seeded dealers are samples. Manage the real list in Admin → FFL dealers.
-- **Payments:** no processor is connected yet, so orders are recorded without charging. PayPal and Stripe don't allow firearm sales; use a firearms-friendly processor.
+- **Payments:** crypto only (BTC, ETH) through NOWPayments. Set `NOWPAYMENTS_API_KEY` and `NOWPAYMENTS_IPN_SECRET` in Vercel. Each payment tells NOWPayments to call `/api/webhooks/nowpayments`, built from `NEXT_PUBLIC_SITE_URL`. Check that NOWPayments' terms allow this product category before going live. Ship only orders the admin shows as Paid.
+- **Firearm orders:** Admin → Settings → Firearm orders. On: handguns ship to the FFL dealer the buyer picks. Off: handguns are browse-only, the dealer list is hidden and the server refuses firearm orders. Ammunition, triggers and parts sell either way. Firearms always go to an FFL dealer; there is no direct-to-buyer option.
 - **Returns policy:** the text on the product page is a placeholder.
 - **Images:** the original shots are client-supplied retailer photos, mostly low resolution. Confirm usage rights. The Glock Gen6/V, SIG P365, Rare Breed FRT-15L3/C3, Federal HST and Speer Gold Dot images come from the manufacturers' sites. Each has a provenance note next to it in `public/catalog/`. Confirm dealer media rights with each maker.
 - **Site URL:** set `NEXT_PUBLIC_SITE_URL` in Vercel. Without it, canonicals and the sitemap point at `http://localhost:3000`.

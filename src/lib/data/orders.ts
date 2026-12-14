@@ -1,9 +1,11 @@
 import { z } from "zod";
+import type { TransactionSql } from "postgres";
 import { db } from "@/lib/db";
 import { rowToProduct, type ProductRow } from "@/lib/data/catalog";
 import { getSettings, shippingFor } from "@/lib/data/settings";
 import { dealerAddress, type Order, type OrderStatus } from "@/lib/catalog";
 import type { Viewer } from "@/lib/auth";
+import { COIN_IDS, type PaymentMethod, type PaymentStatus } from "@/lib/payments";
 
 export const ORDER_STATUSES = ["placed", "shipped", "at-ffl", "complete", "cancelled"] as const;
 const FLOW: OrderStatus[] = ["placed", "shipped", "at-ffl", "complete"];
@@ -29,7 +31,7 @@ export const orderInput = z.object({
     phone: z.string().trim().max(30).optional(),
   }),
   fflDealerId: z.uuid().optional(),
-  payment: z.enum(["card", "ach"]),
+  payment: z.enum(COIN_IDS),
   delivery: z.enum(["standard", "express"]).default("standard"),
   attested: z.literal(true),
 });
@@ -51,7 +53,12 @@ type OrderRow = {
   total: number | string;
   billing: Order["billing"];
   ffl_snapshot: { name: string; address: string } | null;
-  payment_method: "card" | "ach";
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  payment_id: string | null;
+  pay_amount: number | string | null;
+  pay_address: string | null;
+  paid_at: string | null;
   delivery?: "standard" | "express" | null;
   carrier: string | null;
   tracking: string | null;
@@ -116,6 +123,10 @@ export function rowToOrder(r: OrderRow): Order {
     billing: r.billing,
     payment: r.payment_method,
     delivery: r.delivery ?? "standard",
+    paymentStatus: r.payment_status,
+    paymentId: r.payment_id,
+    pay: r.pay_address && r.pay_amount != null ? { amount: Number(r.pay_amount), address: r.pay_address } : undefined,
+    paidAt: r.paid_at,
   };
 }
 
@@ -125,6 +136,8 @@ const newOrderId = () => "CB" + String(Math.floor(10000 + Math.random() * 89999)
  * Places an order in one transaction: locks the products, re-checks prices,
  * packs, stock and the FFL dealer against the database, reserves stock, and
  * writes the order, its items and the first event. Any failure rolls it all back.
+ * Firearms are refused while firearm orders are switched off in Admin → Settings.
+ * The order starts as "waiting" for its crypto payment (see attachPayment).
  */
 export async function createOrder(input: OrderInput, viewer: Viewer | null): Promise<Order> {
   const settings = await getSettings();
@@ -155,6 +168,9 @@ export async function createOrder(input: OrderInput, viewer: Viewer | null): Pro
 
     let ffl: { id: string; name: string; address: string } | null = null;
     if (lines.some((l) => l.p.ffl)) {
+      if (!settings.firearms.online) {
+        throw new OrderError(409, "Firearm orders are paused right now. Remove the firearm from your cart to check out the rest.");
+      }
       if (!input.fflDealerId) throw new OrderError(400, "Choose an FFL dealer to receive the firearm.");
       const [d] = await tx`select * from ffl_dealers where id = ${input.fflDealerId} and active`;
       if (!d) throw new OrderError(400, "That FFL dealer is not available.");
@@ -182,11 +198,11 @@ export async function createOrder(input: OrderInput, viewer: Viewer | null): Pro
       const candidate = newOrderId();
       const ins = await tx`
         insert into orders (id, user_id, email, status, subtotal, shipping, total, billing, ffl_dealer_id, ffl_snapshot,
-                            payment_method, delivery, attested_at)
+                            payment_method, payment_status, delivery, attested_at)
         values (${candidate}, ${viewer?.id && viewer.id !== "owner" ? viewer.id : null}, ${input.email.toLowerCase()}, 'placed',
                 ${subtotal}, ${shipping}, ${total}, ${tx.json(input.billing)}, ${ffl?.id ?? null},
                 ${ffl ? tx.json({ name: ffl.name, address: ffl.address }) : null},
-                ${input.payment}, ${input.delivery}, now())
+                ${input.payment}, 'waiting', ${input.delivery}, now())
         on conflict (id) do nothing
         returning id`;
       if (ins.length) orderId = candidate;
@@ -249,4 +265,102 @@ export async function updateOrderAdmin(id: string, patch: z.infer<typeof orderUp
     }
   });
   return getOrderById(id);
+}
+
+// ── Crypto payments ──────────────────────────────────────────────────────
+
+type Tx = TransactionSql<{ timestamp: string; day: string }>;
+
+/** Puts an unshipped order's stock back and cancels it, with a note on the event. */
+async function cancelAndRestock(tx: Tx, id: string, paymentStatus: PaymentStatus, note: string) {
+  await tx`
+    update products p set stock = p.stock + i.qty
+    from (select product_id, sum(qty)::int as qty from order_items
+          where order_id = ${id} and product_id is not null group by product_id) i
+    where p.id = i.product_id`;
+  await tx`update orders set status = 'cancelled', payment_status = ${paymentStatus} where id = ${id}`;
+  await tx`insert into order_events (order_id, status, note) values (${id}, 'cancelled', ${note})`;
+}
+
+/** Records the NOWPayments quote on a new order. */
+export async function attachPayment(id: string, q: { paymentId: string; status: PaymentStatus; payAmount: number; payAddress: string }) {
+  await db()`
+    update orders set payment_id = ${q.paymentId}, payment_status = ${q.status}, pay_amount = ${q.payAmount},
+                      pay_address = ${q.payAddress}, payment_checked_at = now()
+    where id = ${id} and payment_id is null`;
+}
+
+/** The payment could not be started: release the stock and cancel. Nothing was paid. */
+export async function abandonOrder(id: string) {
+  await db().begin(async (tx) => {
+    const [o] = await tx`select status from orders where id = ${id} for update`;
+    if (o?.status === "placed") await cancelAndRestock(tx, id, "failed", "Payment could not be started.");
+  });
+}
+
+export type PaymentView = {
+  id: string;
+  userId: string | null;
+  status: OrderStatus;
+  total: number;
+  coin: PaymentMethod;
+  paymentStatus: PaymentStatus;
+  paymentId: string | null;
+  payAmount: number | null;
+  payAddress: string | null;
+  paidAt: string | null;
+  checkedAt: string | null;
+};
+
+export async function getPaymentView(id: string): Promise<PaymentView | null> {
+  const [r] = await db()`
+    select id, user_id, status, total, payment_method, payment_status, payment_id, pay_amount, pay_address,
+           paid_at, payment_checked_at
+    from orders where id = ${id}`;
+  if (!r) return null;
+  return {
+    id: r.id,
+    userId: r.user_id,
+    status: r.status,
+    total: Number(r.total),
+    coin: r.payment_method,
+    paymentStatus: r.payment_status,
+    paymentId: r.payment_id,
+    payAmount: r.pay_amount == null ? null : Number(r.pay_amount),
+    payAddress: r.pay_address,
+    paidAt: r.paid_at,
+    checkedAt: r.payment_checked_at,
+  };
+}
+
+/**
+ * Applies a payment status from NOWPayments (a verified IPN, or a status read
+ * with our API key). The update must name this order's payment and its USD
+ * total; anything else is ignored. "paid" is final. An expired or failed
+ * payment cancels an unshipped order and puts its stock back.
+ */
+export async function applyPayment(
+  id: string,
+  u: { paymentId: string; status: PaymentStatus; priceAmount?: number }
+): Promise<{ changed: boolean; reason?: string; from?: PaymentStatus; to?: PaymentStatus }> {
+  return db().begin(async (tx) => {
+    const [o] = await tx`select status, total, payment_id, payment_status from orders where id = ${id} for update`;
+    if (!o) return { changed: false, reason: "no such order" };
+    if (!o.payment_id || o.payment_id !== u.paymentId) return { changed: false, reason: "payment id does not match" };
+    if (u.priceAmount !== undefined && !(Math.abs(u.priceAmount - Number(o.total)) <= 0.01)) {
+      return { changed: false, reason: "amount does not match the order total" };
+    }
+    const from = o.payment_status as PaymentStatus;
+    await tx`update orders set payment_checked_at = now() where id = ${id}`;
+    if (from === "paid" || from === u.status) return { changed: false };
+
+    if (u.status === "paid") {
+      await tx`update orders set payment_status = 'paid', paid_at = now() where id = ${id}`;
+    } else if ((u.status === "expired" || u.status === "failed") && o.status === "placed") {
+      await cancelAndRestock(tx, id, u.status, u.status === "expired" ? "Payment expired." : "Payment failed.");
+    } else {
+      await tx`update orders set payment_status = ${u.status} where id = ${id}`;
+    }
+    return { changed: true, from, to: u.status };
+  });
 }

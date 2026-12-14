@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ShoppingBag } from "lucide-react";
+import { Ban, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
@@ -18,6 +18,7 @@ export function AddToCart({
   size = "xl",
   label = "Add to cart",
   showPrice = false,
+  orderable,
 }: {
   product: Product;
   rounds?: number;
@@ -26,10 +27,22 @@ export function AddToCart({
   size?: "lg" | "xl" | "default";
   label?: string;
   showPrice?: boolean;
+  /** Firearm orders switched on (from the server); falls back to the store layout's value. */
+  orderable?: boolean;
 }) {
   const add = useStore((s) => s.add);
   const router = useRouter();
+  const firearmsOnline = useStore((s) => s.firearmsOnline);
   const outOfStock = product.stock !== undefined && product.stock <= 0;
+  const paused = !!product.ffl && !(orderable ?? firearmsOnline);
+  if (paused) {
+    return (
+      <Button size={size} variant="outline" className={cn("w-full", className)} disabled>
+        <Ban className="size-5" strokeWidth={2} />
+        Firearm orders paused
+      </Button>
+    );
+  }
   return (
     <Button
       size={size}

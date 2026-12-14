@@ -114,7 +114,7 @@ export function ProfileView() {
           <Accordion className="border-t border-ink/12">
             {[
               { v: "addresses", icon: MapPin, label: "My addresses", body: "No saved addresses yet. Addresses you use at checkout will appear here once accounts are connected." },
-              { v: "payment", icon: CreditCard, label: "Payment methods", body: "No saved payment methods. Cards and bank accounts are added at checkout." },
+              { v: "payment", icon: CreditCard, label: "Payment methods", body: "We take Bitcoin and Ethereum through NOWPayments. Nothing is saved here: each order gets its own payment address at checkout." },
               { v: "notifications", icon: Bell, label: "Notifications", body: "Order and shipping updates are sent by email. Notification settings arrive with account sign-in." },
               { v: "help", icon: LifeBuoy, label: "Help & support", body: `Email ${site.supportEmail} or call ${site.supportPhone}. For FFL transfer questions, contact your chosen dealer.` },
               { v: "about", icon: Info, label: `About ${site.name}`, body: `${site.description} All firearm sales ship to a licensed FFL and require a background check.` },

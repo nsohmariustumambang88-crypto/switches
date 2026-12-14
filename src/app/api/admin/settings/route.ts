@@ -10,13 +10,13 @@ export async function GET() {
   return Response.json({ demo: gate.demo, settings: await getSettings() });
 }
 
-/** PUT /api/admin/settings — { store, shipping, preview }. */
+/** PUT /api/admin/settings — { store, shipping, preview, firearms }. */
 export async function PUT(req: Request) {
   const gate = await adminWrite();
   if (isResponse(gate)) return gate;
   const data = await body(req, settingsInput);
   if (isResponse(data)) return data;
   await saveSettings(data);
-  await audit(gate.viewer.email, "settings.update", null, { shipping: data.shipping, preview: data.preview });
+  await audit(gate.viewer.email, "settings.update", null, { shipping: data.shipping, preview: data.preview, firearms: data.firearms });
   return Response.json({ settings: data });
 }

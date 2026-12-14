@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, Trash2, X } from "lucide-react";
+import { ArrowRight, Ban, ShieldCheck, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { site } from "@/config/site";
 import { money } from "@/lib/format";
@@ -20,7 +20,10 @@ export function CartView() {
   const cart = useStore((s) => s.cart);
   const { setQty, remove, toggle, selectAll, removeSelected } = useStore.getState();
   const find = useProductLookup();
+  const firearmsOnline = useStore((s) => s.firearmsOnline);
   const { lines, subtotal, shipping, total, hasFirearm } = totals(cart, find);
+  const firearmBlocked = hasFirearm && !firearmsOnline;
+  const canCheckout = lines.length > 0 && !firearmBlocked;
   const allOn = cart.length > 0 && cart.every((l) => l.selected);
 
   const trash = cart.length > 0 && (
@@ -89,7 +92,7 @@ export function CartView() {
                         </div>
                         <p className="mt-1 label-caps text-ink-2">
                           {l.rounds ? `${l.rounds} ${p.type === "shotgun" ? "shells" : "rounds"}` : p.strip.slice(0, 2).join(" • ")}
-                          {p.ffl && " • Ships to FFL"}
+                          {p.ffl && (firearmsOnline ? " • Ships to FFL" : " • Orders paused")}
                         </p>
                         <div className="mt-auto flex items-end justify-between gap-2 pt-3">
                           <p className="text-base font-extrabold tabular-nums">{money(linePrice(l, find) * l.qty)}</p>
@@ -100,7 +103,13 @@ export function CartView() {
                   );
                 })}
               </ul>
-              {hasFirearm && (
+              {firearmBlocked && (
+                <div role="alert" className="mt-5 flex gap-3 rounded-lg border border-ink p-4 text-sm leading-relaxed">
+                  <Ban className="mt-0.5 size-5 shrink-0" />
+                  <p>Firearm orders are paused right now. Untick the firearm to check out the rest of your cart; it stays saved here for later.</p>
+                </div>
+              )}
+              {hasFirearm && firearmsOnline && (
                 <div className="mt-5 flex gap-3 rounded-lg bg-surface p-4 text-sm leading-relaxed">
                   <ShieldCheck className="mt-0.5 size-5 shrink-0" />
                   <p>Your cart includes a firearm. You’ll choose a licensed FFL dealer at checkout; the firearm ships there for transfer.</p>
@@ -131,10 +140,11 @@ export function CartView() {
                 <div className="fixed inset-x-0 bottom-0 z-30 bg-ground/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md md:static md:mt-6 md:bg-transparent md:p-0 md:backdrop-blur-none">
                   <Link
                     href="/checkout"
-                    aria-disabled={!lines.length}
+                    aria-disabled={!canCheckout}
+                    tabIndex={canCheckout ? undefined : -1}
                     className={cn(
                       buttonVariants({ size: "xl", className: "group w-full" }),
-                      !lines.length && "pointer-events-none opacity-45"
+                      !canCheckout && "pointer-events-none opacity-45"
                     )}
                   >
                     Proceed to checkout

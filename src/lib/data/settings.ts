@@ -9,6 +9,8 @@ export type StoreSettings = {
   store: { name: string; tagline: string; supportEmail: string; supportPhone: string };
   shipping: ShippingSettings;
   preview: { enabled: boolean };
+  /** Firearm orders (FFL transfer). Off: dealers hidden, firearms browse-only, the server refuses them. */
+  firearms: { online: boolean };
 };
 
 export const defaultSettings: StoreSettings = {
@@ -20,6 +22,7 @@ export const defaultSettings: StoreSettings = {
   },
   shipping: DEFAULT_SHIPPING,
   preview: { enabled: site.preview },
+  firearms: { online: true },
 };
 
 export async function getSettings(): Promise<StoreSettings> {

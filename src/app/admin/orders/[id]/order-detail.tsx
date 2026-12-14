@@ -1,5 +1,6 @@
 "use client";
 
+import { coinInfo, paymentName, paymentStatusLabel } from "@/lib/payments";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check } from "lucide-react";
@@ -63,7 +64,7 @@ export function OrderDetail({ id }: { id: string }) {
         meta={
           <span className="flex flex-wrap items-center gap-3">
             <StatusChip status={o.status} ffl={ffl} />
-            {formatDayTime(o.date)} · {o.email} · {o.payment === "ach" ? "ACH" : "Card"} · {deliveryName(o.delivery)}
+            {formatDayTime(o.date)} · {o.email} · {paymentName(o.payment)} · {paymentStatusLabel(o.paymentStatus)} · {deliveryName(o.delivery)}
           </span>
         }
         actions={
@@ -146,6 +147,30 @@ export function OrderDetail({ id }: { id: string }) {
               ))}
             </ol>
           </Section>
+
+          {o.paymentStatus && o.paymentStatus !== "none" && (
+            <Section title="Payment">
+              <dl className="space-y-2 text-sm">
+                <div className="flex justify-between gap-4"><dt className="text-ink-2">Method</dt><dd className="font-semibold">{paymentName(o.payment)} via NOWPayments</dd></div>
+                <div className="flex justify-between gap-4"><dt className="text-ink-2">Status</dt><dd className="font-semibold">{paymentStatusLabel(o.paymentStatus)}</dd></div>
+                {o.pay && (
+                  <div className="flex justify-between gap-4"><dt className="text-ink-2">Amount quoted</dt><dd className="font-semibold tabular-nums">{o.pay.amount} {coinInfo(o.payment)?.symbol}</dd></div>
+                )}
+                {o.paidAt && (
+                  <div className="flex justify-between gap-4"><dt className="text-ink-2">Paid</dt><dd className="font-semibold">{formatDayTime(o.paidAt)}</dd></div>
+                )}
+                {o.paymentId && (
+                  <div className="flex justify-between gap-4"><dt className="text-ink-2">NOWPayments ID</dt><dd className="font-mono">{o.paymentId}</dd></div>
+                )}
+                {o.pay && (
+                  <div><dt className="text-ink-2">Pay-in address</dt><dd className="mt-1 font-mono text-xs break-all">{o.pay.address}</dd></div>
+                )}
+              </dl>
+              {o.paymentStatus !== "paid" && o.status !== "cancelled" && (
+                <p className="mt-3 text-xs leading-relaxed text-ink-2">Don’t ship until the payment shows as Paid. Underpaid orders can be settled from the NOWPayments dashboard.</p>
+              )}
+            </Section>
+          )}
 
           {o.ffl && (
             <Section title="FFL dealer">

@@ -22,9 +22,10 @@ Images are served from Cloudinary (the account set in `.env.local`, folder `stor
 | `/shop/9mm-self-defense-ammo` | `shop/9mm-self-defense-ammo/page.tsx` | `getProducts("ammunition")` filtered by `selfDefense9mm.matches` (`src/lib/collections.ts`) | curated landing page for the "9mm self defense ammo" search; any 9mm hollow point added in the admin appears automatically, FMJ never does |
 | `/product/[slug]` | `product/[slug]/page.tsx`, `product-buy.tsx` | `getProduct`, `getCategory`, `getRelated` | `POST/DELETE /api/wishlist` (signed in, via the heart) |
 | `/cart` | `cart/cart-view.tsx` | — | local store only |
-| `/checkout` | `checkout/checkout-view.tsx` | — | `GET /api/ffl-dealers` (static, sorted locally), `POST /api/orders` (local fallback on 503); pre-fills from this device's last checkout |
+| `/checkout` | `checkout/checkout-view.tsx` | — | `GET /api/ffl-dealers` (static, sorted locally; only while firearm orders are on), `POST /api/orders` → redirects to the pay page; BTC or ETH only; pre-fills from this device's last checkout |
+| `/orders/[id]/pay` | `orders/[id]/pay/page.tsx` → `pay-view.tsx` | — | `GET /api/orders/:id/payment?t=` every 10 s while the payment is open; shows the exact coin amount and one-time address |
 | `/orders` | `orders/orders-view.tsx` | — | `GET /api/orders` (signed in) |
-| `/orders/[id]` | `orders/[id]/track-view.tsx` | — | `GET /api/orders/:id` (signed in); "Buy again" may call `GET /api/products?slugs=` |
+| `/orders/[id]` | `orders/[id]/track-view.tsx` | — | `GET /api/orders/:id` (signed in), `GET /api/orders/:id/payment` (guests, with the pay token); "Buy again" may call `GET /api/products?slugs=` |
 | `/favorites` | `favorites/favorites-view.tsx` | — | `GET /api/products?slugs=` for unseen favorites |
 | `/profile` | `profile/profile-view.tsx` | — | `POST /api/auth/sign-out`; links to `/admin` for admins |
 | `/shipping` | `shipping/page.tsx` + `components/notify-signup.tsx` | `getSettings` | `POST /api/subscribe` |
@@ -35,7 +36,7 @@ Images are served from Cloudinary (the account set in `.env.local`, folder `stor
 
 **Site-wide metadata routes** (`src/app/`): `robots.ts` → `/robots.txt`, `sitemap.ts` → `/sitemap.xml` and `manifest.ts` → `/manifest.webmanifest`. They are static and refreshed by the `catalog` and `articles` cache tags.
 
-Pages with no search value set `robots: noindex`: `/cart`, `/checkout`, `/orders`, `/orders/[id]`, `/favorites`, `/profile`, `/welcome` and `/admin/*`.
+Pages with no search value set `robots: noindex`: `/cart`, `/checkout`, `/orders`, `/orders/[id]`, `/orders/[id]/pay`, `/favorites`, `/profile`, `/welcome` and `/admin/*`.
 
 Every page runs `ViewerSync` (`components/boot.tsx`):
 
@@ -70,16 +71,18 @@ The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no ne
 
 | Method | Path | Auth | Input | Returns |
 | --- | --- | --- | --- | --- |
-| GET | `/api/health` | — | — | `{ database: { configured, accounts }, ownerLogin, cloudinary, catalog: { source, products } }` (booleans only) |
+| GET | `/api/health` | — | — | `{ database: { configured, accounts }, ownerLogin, cloudinary, catalog: { source, products }, payments: { nowpayments } }` (booleans only) |
 | GET | `/api/categories` | — | — | `{ categories[] }` with types and counts |
 | GET | `/api/products` | — | `category, type, q, brand=a,b, caliber=, min, max, sort, slugs=` | `{ count, products[] }` |
 | GET | `/api/products/:slug` | — | — | `{ product, related[] }` · 404 |
-| GET | `/api/ffl-dealers` | — | — | `{ sample, dealers[] }`. Static and CDN-cached; the browser sorts by ZIP with `sortDealersByZip` |
+| GET | `/api/ffl-dealers` | — | — | `{ sample, paused, dealers[] }`. Static and CDN-cached; the browser sorts by ZIP with `sortDealersByZip`. Empty with `paused: true` while firearm orders are off |
 | GET | `/api/settings` | — | — | store name, contacts, shipping rule, preview flag |
-| POST | `/api/orders` | optional session | `{ email, items[{slug,qty,rounds?}], billing{name,line1,city,state,zip}, fflDealerId?, payment:"card"\|"ach", delivery:"standard"\|"express", attested:true }` | `201 { order }` · 400/409 with message · 503 demo |
+| POST | `/api/orders` | optional session | `{ email, items[{slug,qty,rounds?}], billing{name,line1,city,state,zip}, fflDealerId?, payment:"btc"\|"eth", delivery:"standard"\|"express", attested:true }` | `201 { order, payUrl }` · 400/409 with message · 502 payment couldn't start (order cancelled, stock released) · 503 payments or database not configured |
 | POST | `/api/subscribe` | — | `{ email, country?, source?, website (honeypot) }` | `201 { ok }` · 400 · 503 demo |
 | GET | `/api/orders` | session | — | `{ orders[] }` (own) |
 | GET | `/api/orders/:id` | session (owner or admin) | — | `{ order }` · 404 |
+| GET | `/api/orders/:id/payment` | pay token `?t=`, or session (owner or admin) | — | `{ payment }`: status, coin, amount, address. Re-reads NOWPayments at most every 20 s while open · 404 |
+| POST | `/api/webhooks/nowpayments` | `x-nowpayments-sig` (HMAC-SHA512 of the key-sorted body, `NOWPAYMENTS_IPN_SECRET`) | NOWPayments IPN | `200` handled, or ignored for the other store's order ids · 401 bad signature |
 | GET | `/api/auth/me` | — | — | `{ configured, viewer \| null }` |
 | POST | `/api/auth/sign-in` | — | `{ email, password }` | `{ viewer }` · 401 |
 | POST | `/api/auth/sign-up` | — | `{ fullName, email, password, ageConfirmed:true }` | `201 { needsConfirmation, viewer }` |
@@ -93,9 +96,10 @@ The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no ne
 - prices and round-count packs from the database
 - stock, reserved atomically with `decrement_stock`
 - an active FFL dealer for any firearm
+- firearm orders switched on (Admin → Settings → Firearm orders), else 409
 - the age attestation
 
-No payment is captured yet.
+Then it opens a NOWPayments payment for the server's USD total and returns a signed pay link. A payment update only counts if its payment id matches and the amount is within $0.01. `paid` is final. `expired` or `failed` cancels an unshipped order and releases its stock. Ship only orders marked Paid.
 
 ### Admin
 
