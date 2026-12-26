@@ -40,6 +40,12 @@ begin
     execute 'grant select, insert, update on support_messages to store_app';
   end if;
 
+  -- Visitor analytics (0007): the owner can forget a visitor and clear old page views.
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'visitors') then
+    execute 'grant select, insert, update, delete on visitors to store_app';
+    execute 'grant select, insert, delete on page_views to store_app';
+  end if;
+
   -- Audit log: write and read only — entries can never be edited or removed by the app.
   execute 'grant select, insert on audit_log to store_app';
 

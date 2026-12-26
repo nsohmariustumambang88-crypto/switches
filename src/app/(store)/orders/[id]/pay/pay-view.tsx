@@ -25,7 +25,8 @@ type Payment = {
   paidAt: string | null;
 };
 
-const POLL_MS = 10_000;
+/** The server re-reads NOWPayments at most every 20 s, so asking faster only costs function calls. */
+const POLL_MS = 20_000;
 
 type Fetched = { kind: "ok"; payment: Payment } | { kind: "missing" } | { kind: "offline" };
 
@@ -51,7 +52,7 @@ export function PayView({ id }: { id: string }) {
   const [missing, setMissing] = useState(false);
   const [offline, setOffline] = useState(false);
 
-  // First load, then every 10 s while the payment is open and the tab is visible.
+  // First load, then every 20 s while the payment is open and the tab is visible.
   // Signing in can grant access without a token, so the viewer is a dependency.
   const open = !payment || paymentOpen(payment.paymentStatus);
   const viewerId = viewer?.id;
@@ -118,7 +119,11 @@ export function PayView({ id }: { id: string }) {
             {offline ? "Couldn’t reach the store. Retrying…" : "Loading your payment details…"}
           </p>
         ) : (
-          <div className="grid gap-10 md:grid-cols-12 md:gap-12">
+          <div
+            // The support chat offers payment help only while this is present.
+            data-payment-open={paymentOpen(payment.paymentStatus) || undefined}
+            className="grid gap-10 md:grid-cols-12 md:gap-12"
+          >
             <div className="space-y-6 md:col-span-7 lg:col-span-8">
               <StatusBanner payment={payment} symbol={symbol} />
 
@@ -145,7 +150,7 @@ export function PayView({ id }: { id: string }) {
                     </li>
                     <li>Send the full amount in one transaction. Your wallet’s network fee is on top of it.</li>
                     <li>This address is for this order only. Don’t reuse it.</li>
-                    <li>This page checks for your payment every 10 seconds; you can close it and come back with the same link.</li>
+                    <li>This page checks for your payment every 20 seconds; you can close it and come back with the same link.</li>
                   </ul>
                 </>
               )}

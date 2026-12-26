@@ -23,7 +23,7 @@ Images are served from Cloudinary (the account set in `.env.local`, folder `stor
 | `/product/[slug]` | `product/[slug]/page.tsx`, `product-buy.tsx` | `getProduct`, `getCategory`, `getRelated` | `POST/DELETE /api/wishlist` (signed in, via the heart) |
 | `/cart` | `cart/cart-view.tsx` | — | local store only |
 | `/checkout` | `checkout/checkout-view.tsx` | — | `GET /api/ffl-dealers` (static, sorted locally; only while firearm orders are on). With a firearm: pick a listed dealer or enter your own (name, FFL number, licensed address, phone) in your home state. `POST /api/orders` → redirects to the pay page; BTC or ETH only; pre-fills from this device's last checkout |
-| `/orders/[id]/pay` | `orders/[id]/pay/page.tsx` → `pay-view.tsx` | — | `GET /api/orders/:id/payment?t=` every 10 s while the payment is open; shows the exact coin amount and one-time address |
+| `/orders/[id]/pay` | `orders/[id]/pay/page.tsx` → `pay-view.tsx` | — | `GET /api/orders/:id/payment?t=` every 20 s while the payment is open; shows the exact coin amount and one-time address |
 | `/orders` | `orders/orders-view.tsx` | — | `GET /api/orders` (signed in) |
 | `/orders/[id]` | `orders/[id]/track-view.tsx` | — | `GET /api/orders/:id` (signed in), `GET /api/orders/:id/payment` (guests, with the pay token); "Buy again" may call `GET /api/products?slugs=` |
 | `/favorites` | `favorites/favorites-view.tsx` | — | `GET /api/products?slugs=` for unseen favorites |
@@ -61,6 +61,9 @@ The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no ne
 | `/admin/learn/new` | `learn/new/page.tsx` → `components/admin/article-form.tsx` | `POST /api/admin/articles` |
 | `/admin/learn/[id]` | `learn/[id]/edit-guide.tsx` → `article-form.tsx` | `GET`, `PATCH`, `DELETE /api/admin/articles/:id` |
 | `/admin/customers` | `customers/page.tsx` | `GET /api/admin/customers`, `PATCH /api/admin/customers/:id` |
+| `/admin/audience` | `audience/page.tsx` | `GET /api/admin/audience?filter=&q=` (whole screen), `PUT` recording settings, `DELETE` clears old page views |
+| `/admin/audience/visitors/[id]` | `audience/visitors/[id]/visitor-view.tsx` | `GET`/`DELETE /api/admin/audience/visitors/:id` |
+| `/admin/audience/subscribers` | `audience/subscribers/page.tsx` | `GET /api/admin/audience/subscribers` (`?format=csv` downloads) |
 | `/admin/messages` | `messages/page.tsx` | `GET /api/admin/support`, `PATCH /api/admin/support/:id` |
 | `/admin/dealers` | `dealers/page.tsx` | `GET`, `POST /api/admin/dealers`, `PATCH`, `DELETE /api/admin/dealers/:id` |
 | `/admin/media` | `media/page.tsx` | `GET`, `DELETE /api/admin/media`, `POST /api/admin/media/sign` |
@@ -80,6 +83,7 @@ The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no ne
 | GET | `/api/settings` | — | — | store name, contacts, shipping rule, preview flag |
 | POST | `/api/orders` | optional session | `{ email, items[{slug,qty,rounds?}], billing{name,line1,city,state,zip}, fflDealerId? \| fflDealer?{name,license,address,city,state,zip,phone,email?}, payment:"btc"\|"eth", delivery:"standard"\|"express", attested:true }` | `201 { order, payUrl }` · 400/409 with message · 502 payment couldn't start (order cancelled, stock released) · 503 payments or database not configured |
 | POST | `/api/subscribe` | — | `{ email, country?, source?, website (honeypot) }` | `201 { ok }` · 400 · 503 demo |
+| POST | `/api/track` | — | `{ views: [{ path, ago, referrer }] }` | always `204`; sets the `bl_vid` cookie and writes after replying |
 | POST | `/api/support` | — | `{ name, email, phone?, contactBy: email\|call\|text, message, source?, cart?, website (honeypot) }` | `201 { ok }` · 400 · 429 · 503 demo |
 | GET | `/api/orders` | session | — | `{ orders[] }` (own) |
 | GET | `/api/orders/:id` | session (owner or admin) | — | `{ order }` · 404 |
@@ -121,6 +125,11 @@ Admin routes need an admin session. In demo mode, GET returns sample data and wr
 | GET / PATCH | `/api/admin/orders/:id` | `{ status?, carrier?, tracking?, note?, fflVerified? }` | `{ order }`; a status change logs an `order_events` row. 409 when shipping a firearm order whose FFL license isn't verified |
 | GET | `/api/admin/customers` | — | `{ customers[] }` with orders and spend |
 | PATCH | `/api/admin/customers/:id` | `{ role }` | `{ ok }` (you can't demote yourself) |
+| GET | `/api/admin/audience` | — | `{ audience }` |
+| PUT | `/api/admin/audience` | `{ enabled, retentionDays }` | `{ recording }` |
+| DELETE | `/api/admin/audience` | — | `{ deleted, retentionDays }` |
+| GET, DELETE | `/api/admin/audience/visitors/:id` | — | `{ visitor }` / `{ ok }` |
+| GET | `/api/admin/audience/subscribers` | — | `{ subscribers[] }` or CSV |
 | GET | `/api/admin/support` | — | `{ messages[] }` open first |
 | PATCH | `/api/admin/support/:id` | `{ handled }` | `{ ok }` |
 | GET / POST | `/api/admin/dealers` | POST: `dealerInput` | `{ dealers[] }` / `201 { dealer }` |

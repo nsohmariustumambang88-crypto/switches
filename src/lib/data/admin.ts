@@ -268,7 +268,8 @@ export const settingsInput = z.object({
   firearms: z.object({ online: z.boolean() }),
 });
 
-export async function saveSettings(s: StoreSettings) {
+/** Saves the sections given; the others keep their values. */
+export async function saveSettings(s: Partial<StoreSettings>) {
   const sql = db();
   await sql.begin(async (tx) => {
     for (const [key, value] of Object.entries(s)) {

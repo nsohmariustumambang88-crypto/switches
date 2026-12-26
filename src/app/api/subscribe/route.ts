@@ -1,4 +1,7 @@
+import { after } from "next/server";
+import { cookies } from "next/headers";
 import { z } from "zod";
+import { identifyVisitor, VISITOR_COOKIE } from "@/lib/analytics/track";
 import { body, fail, isResponse, notConnected } from "@/lib/api";
 import { db, hasDatabase } from "@/lib/db";
 
@@ -25,5 +28,7 @@ export async function POST(req: Request) {
   } catch {
     return fail(500, "Could not save your email. Please try again.");
   }
+  const visitorToken = (await cookies()).get(VISITOR_COOKIE)?.value;
+  after(() => identifyVisitor(visitorToken, data.email));
   return Response.json({ ok: true }, { status: 201 });
 }

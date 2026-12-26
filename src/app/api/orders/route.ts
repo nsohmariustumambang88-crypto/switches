@@ -1,3 +1,6 @@
+import { after } from "next/server";
+import { cookies } from "next/headers";
+import { identifyVisitor, VISITOR_COOKIE } from "@/lib/analytics/track";
 import { hasDatabase } from "@/lib/db";
 import { getViewer } from "@/lib/auth";
 import { site } from "@/config/site";
@@ -71,6 +74,10 @@ export async function POST(req: Request) {
       "We couldn’t start the crypto payment, so the order wasn’t placed and nothing was charged. Try again, or choose the other coin."
     );
   }
+
+  // Links the browsing path to the order (Admin → Orders → Path to purchase), after the reply.
+  const visitorToken = (await cookies()).get(VISITOR_COOKIE)?.value;
+  after(() => identifyVisitor(visitorToken, input.email, orderId));
 
   const placed = await getOrderById(orderId);
   if (!placed) return fail(500, "The order was placed but could not be read back. Check your orders page.");

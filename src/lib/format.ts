@@ -28,3 +28,7 @@ export function formatDayTime(iso: string) {
   const d = new Date(iso);
   return `${day.format(d)}, ${time.format(d)}`;
 }
+
+export function formatTime(iso: string) {
+  return time.format(new Date(iso));
+}

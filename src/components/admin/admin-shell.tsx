@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   BookOpen,
+  ChartNoAxesColumn,
   Cog,
   Image as ImageIcon,
   LayoutDashboard,
@@ -28,6 +29,7 @@ export const adminNav = [
   { href: "/admin/products", label: "Products", icon: Tags },
   { href: "/admin/learn", label: "Learn", icon: BookOpen },
   { href: "/admin/customers", label: "Customers", icon: Users },
+  { href: "/admin/audience", label: "Audience", icon: ChartNoAxesColumn },
   { href: "/admin/messages", label: "Messages", icon: MessageSquareText },
   { href: "/admin/dealers", label: "FFL dealers", icon: Store },
   { href: "/admin/media", label: "Media", icon: ImageIcon },

@@ -11,6 +11,8 @@ export type StoreSettings = {
   preview: { enabled: boolean };
   /** Firearm orders (FFL transfer). Off: dealers hidden, firearms browse-only, the server refuses them. */
   firearms: { online: boolean };
+  /** Visitor analytics (Admin → Audience): recording on/off, and how long page views are kept. */
+  analytics: { enabled: boolean; retentionDays: number };
 };
 
 export const defaultSettings: StoreSettings = {
@@ -23,6 +25,7 @@ export const defaultSettings: StoreSettings = {
   shipping: DEFAULT_SHIPPING,
   preview: { enabled: site.preview },
   firearms: { online: true },
+  analytics: { enabled: true, retentionDays: 90 },
 };
 
 export async function getSettings(): Promise<StoreSettings> {

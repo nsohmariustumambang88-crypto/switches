@@ -12,6 +12,8 @@ import { adminRequest, useAdmin } from "@/components/admin/use-admin";
 import { AdminTitle, Field, Loading, Notice, Section, Shot, TextInput } from "@/components/admin/admin-ui";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FFL_EZ_CHECK_URL } from "@/lib/ffl";
+import type { Journey } from "@/lib/data/audience";
+import { VisitPath } from "@/components/admin/visit-path";
 import { deliveryName } from "@/lib/delivery";
 import { StatusChip, orderHasFirearm, statusLabel } from "@/app/(store)/orders/order-shared";
 
@@ -28,7 +30,7 @@ const ACTION: Record<OrderStatus, (ffl: boolean) => string> = {
 
 /** /admin/orders/:id — GET + PATCH /api/admin/orders/:id */
 export function OrderDetail({ id }: { id: string }) {
-  const { data, error, loading, reload } = useAdmin<{ demo: boolean; order: Order }>(`/api/admin/orders/${encodeURIComponent(id)}`);
+  const { data, error, loading, reload } = useAdmin<{ demo: boolean; order: Order; journey: Journey }>(`/api/admin/orders/${encodeURIComponent(id)}`);
   const [carrier, setCarrier] = useState<string | null>(null);
   const [tracking, setTracking] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -242,6 +244,27 @@ export function OrderDetail({ id }: { id: string }) {
           )}
         </div>
       </div>
+
+      {!data.demo && (
+        <Section title="Path to purchase" className="mt-10">
+          {data.journey ? (
+            <>
+              <p className="mb-4 text-sm text-ink-2">
+                First came {data.journey.source === "direct" ? "directly" : `from ${data.journey.source}`}
+                {data.journey.landing && <> and landed on <strong className="text-ink">{data.journey.landing}</strong></>}.{" "}
+                <Link href={`/admin/audience/visitors/${data.journey.visitorId}`} className="font-bold text-ink underline underline-offset-2">
+                  Full path
+                </Link>
+              </p>
+              <VisitPath visits={data.journey.visits} />
+            </>
+          ) : (
+            <p className="text-sm text-ink-2">
+              No browsing path for this order. It was placed before visit recording started, the browser blocks cookies, or the visitor was forgotten.
+            </p>
+          )}
+        </Section>
+      )}
     </>
   );
 }

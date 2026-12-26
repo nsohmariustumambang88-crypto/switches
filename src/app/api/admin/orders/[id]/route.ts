@@ -1,6 +1,7 @@
 import { admin, adminWrite, body, fail, isResponse } from "@/lib/api";
 import { audit } from "@/lib/audit";
 import { OrderError, getOrderById, orderUpdate, updateOrderAdmin } from "@/lib/data/orders";
+import { pathToPurchase } from "@/lib/data/audience";
 import { demoAdminOrders } from "@/lib/data/demo-admin";
 
 type Ctx = RouteContext<"/api/admin/orders/[id]">;
@@ -10,9 +11,11 @@ export async function GET(_req: Request, ctx: Ctx) {
   const gate = await admin();
   if (isResponse(gate)) return gate;
   const { id } = await ctx.params;
-  const order = gate.demo ? demoAdminOrders().find((o) => o.id === id) : await getOrderById(id);
+  const [order, journey] = gate.demo
+    ? [demoAdminOrders().find((o) => o.id === id), null]
+    : await Promise.all([getOrderById(id), pathToPurchase(id)]);
   if (!order) return fail(404, "Order not found.");
-  return Response.json({ demo: gate.demo, order });
+  return Response.json({ demo: gate.demo, order, journey });
 }
 
 /** PATCH /api/admin/orders/:id — { status?, carrier?, tracking?, note?, fflVerified? }; a status change logs an event.
