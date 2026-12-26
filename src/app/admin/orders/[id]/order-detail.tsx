@@ -3,14 +3,15 @@
 import { coinInfo, paymentName, paymentStatusLabel } from "@/lib/payments";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { money, formatDayTime } from "@/lib/format";
 import type { Order, OrderStatus } from "@/lib/catalog";
 import { adminRequest, useAdmin } from "@/components/admin/use-admin";
 import { AdminTitle, Field, Loading, Notice, Section, Shot, TextInput } from "@/components/admin/admin-ui";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { FFL_EZ_CHECK_URL } from "@/lib/ffl";
 import { deliveryName } from "@/lib/delivery";
 import { StatusChip, orderHasFirearm, statusLabel } from "@/app/(store)/orders/order-shared";
 
@@ -38,6 +39,8 @@ export function OrderDetail({ id }: { id: string }) {
   const ffl = orderHasFirearm(o);
   const idx = FLOW.indexOf(o.status);
   const next = idx >= 0 && idx < FLOW.length - 1 ? FLOW[idx + 1] : null;
+  // A firearm can't ship until the receiving dealer's license is verified (the API enforces it too).
+  const licenseHold = ffl && !o.ffl?.verifiedAt && next !== null && next !== "placed";
 
   const save = async (patch: Record<string, unknown>, message: string) => {
     setBusy(true);
@@ -70,7 +73,12 @@ export function OrderDetail({ id }: { id: string }) {
         actions={
           <>
             {next && (
-              <Button size="lg" disabled={busy || data.demo} onClick={() => save({ status: next }, `Order updated: ${statusLabel(next, ffl)}`)}>
+              <Button
+                size="lg"
+                disabled={busy || data.demo || licenseHold}
+                title={licenseHold ? "Verify the FFL dealer’s license first" : undefined}
+                onClick={() => save({ status: next }, `Order updated: ${statusLabel(next, ffl)}`)}
+              >
                 <Check />
                 {ACTION[next](ffl)}
               </Button>
@@ -174,7 +182,52 @@ export function OrderDetail({ id }: { id: string }) {
 
           {o.ffl && (
             <Section title="FFL dealer">
-              <p className="text-sm leading-relaxed"><strong className="block">{o.ffl.name}</strong>{o.ffl.address}</p>
+              <p className="text-sm leading-relaxed">
+                <strong className="block">{o.ffl.name}</strong>
+                {o.ffl.address}
+                {o.ffl.license && <span className="mt-1 block font-mono">FFL {o.ffl.license}</span>}
+                {(o.ffl.phone || o.ffl.email) && (
+                  <span className="block text-ink-2">{[o.ffl.phone, o.ffl.email].filter(Boolean).join(" · ")}</span>
+                )}
+                <span className="mt-1 block text-xs text-ink-2">
+                  {o.ffl.source === "buyer" ? "Entered by the buyer at checkout." : "From your dealer list."}
+                </span>
+              </p>
+              {o.ffl.verifiedAt ? (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface p-4 text-sm">
+                  <span className="flex items-center gap-2 font-semibold">
+                    <Check className="size-4" strokeWidth={3} /> License verified {formatDayTime(o.ffl.verifiedAt)}
+                  </span>
+                  {o.status === "placed" && (
+                    <button
+                      type="button"
+                      disabled={busy || data.demo}
+                      onClick={() => save({ fflVerified: false }, "License check undone")}
+                      className="cursor-pointer text-xs font-bold underline disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Undo
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 rounded-lg border border-ink p-4 text-sm leading-relaxed">
+                  <strong className="block">Check this license before shipping</strong>
+                  <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-2">
+                    <li>Look it up on ATF FFL eZ Check with the first 3 and last 5 characters of the number. The name and premises address must match.</li>
+                    <li>Get a signed copy of the license from the dealer and keep it on file.</li>
+                    <li>Ship only to the premises address on the license.</li>
+                  </ol>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <a href={FFL_EZ_CHECK_URL} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                      FFL eZ Check <ExternalLink />
+                    </a>
+                    <Button size="lg" disabled={busy || data.demo} onClick={() => save({ fflVerified: true }, "License marked verified")}>
+                      <Check /> Mark license verified
+                    </Button>
+                  </div>
+                  <p className="mt-3 text-xs text-ink-2">If the license doesn’t check out, email the buyer to choose another dealer, or cancel the order.</p>
+                </div>
+              )}
             </Section>
           )}
 

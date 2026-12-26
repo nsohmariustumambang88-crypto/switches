@@ -35,6 +35,11 @@ begin
   execute 'grant select, insert, delete on wishlists to store_app';
   execute 'grant select, insert on subscribers to store_app';
 
+  -- Support messages (0006): buyers write them, the owner marks them handled; no deletes.
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'support_messages') then
+    execute 'grant select, insert, update on support_messages to store_app';
+  end if;
+
   -- Audit log: write and read only — entries can never be edited or removed by the app.
   execute 'grant select, insert on audit_log to store_app';
 

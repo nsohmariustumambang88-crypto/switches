@@ -395,6 +395,19 @@ const baseProducts: Product[] = [
   glock({ slug: "glock-41-gen4", name: "Glock 41 Gen4", model: "41", type: "full-size", caliber: ".45 ACP", capacity: 13, barrel: "5.31″", price: 649, image: "glock-41-gen4.jpg" }),
   glock({ slug: "glock-30s", name: "Glock 30S", model: "30S", type: "carry", caliber: ".45 ACP", capacity: 10, barrel: "3.78″", price: 579, image: "glock-30s.jpg" }),
   glock({ slug: "glock-42", name: "Glock 42", model: "42", type: "carry", caliber: ".380 ACP", capacity: 6, barrel: "3.25″", price: 449, image: "glock-42.jpg" }),
+  // Added 2026-12-17 from the client's HandgunGlock folder. Generation read off each photo
+  // (Gen4 = interchangeable backstraps shown; Gen3 = finger grooves, no backstraps).
+  glock({ slug: "glock-21-gen4", name: "Glock 21 Gen4", model: "21", type: "full-size", caliber: ".45 ACP", capacity: 13, barrel: "4.61″", price: 599, image: "glock-21-gen4.jpg", rating: 0, reviews: 0 }),
+  glock({ slug: "glock-35-gen4", name: "Glock 35 Gen4", model: "35", type: "full-size", caliber: ".40 S&W", capacity: 15, barrel: "5.31″", price: 649, image: "glock-35-gen4.jpg", rating: 0, reviews: 0,
+    extra: [["Rear sight", "Adjustable"]] }),
+  glock({ slug: "glock-17l", name: "Glock 17L", model: "17L", type: "full-size", caliber: "9mm", capacity: 17, barrel: "6.02″", price: 749, image: "glock-17l.jpg", rating: 0, reviews: 0 }),
+  glock({ slug: "glock-31-gen3", name: "Glock 31 Gen3", model: "31", type: "full-size", caliber: ".357 SIG", capacity: 15, barrel: "4.49″", price: 549, image: "glock-31-gen3.jpg", rating: 0, reviews: 0 }),
+  glock({ slug: "glock-23-gen3", name: "Glock 23 Gen3", model: "23", type: "compact", caliber: ".40 S&W", capacity: 13, barrel: "4.02″", price: 499, image: "glock-23-gen3.jpg", rating: 0, reviews: 0 }),
+  glock({ slug: "glock-32-gen3", name: "Glock 32 Gen3", model: "32", type: "compact", caliber: ".357 SIG", capacity: 13, barrel: "4.02″", price: 549, image: "glock-32-gen3.jpg", rating: 0, reviews: 0 }),
+  glock({ slug: "glock-38", name: "Glock 38", model: "38", type: "compact", caliber: ".45 GAP", capacity: 8, barrel: "4.02″", price: 549, image: "glock-38.jpg", rating: 0, reviews: 0 }),
+  glock({ slug: "glock-36", name: "Glock 36", model: "36", type: "carry", caliber: ".45 ACP", capacity: 6, barrel: "3.78″", price: 549, image: "glock-36.jpg", rating: 0, reviews: 0,
+    extra: [["Magazine", "Single-stack"]] }),
+  glock({ slug: "glock-39", name: "Glock 39", model: "39", type: "carry", caliber: ".45 GAP", capacity: 6, barrel: "3.43″", price: 549, image: "glock-39.jpg", rating: 0, reviews: 0 }),
   {
     slug: "ati-milsport-9mm-pistol",
     name: "ATI Milsport 9mm AR Pistol",
@@ -438,6 +451,13 @@ const baseProducts: Product[] = [
   ammo({ slug: "federal-punch-38-special", name: "Federal Punch .38 Special +P 120gr JHP", brand: "Federal", type: "handgun", caliber: ".38 Special", grain: 120, bullet: "JHP", ppr: 0.9, counts: [20, 200], image: "federal-punch-38-special.webp" }),
   ammo({ slug: "cci-big4-38-special", name: "CCI Big 4 Shotshell .38 Special 84gr", brand: "CCI", type: "handgun", caliber: ".38 Special", grain: 84, bullet: "Lead shot", ppr: 1.6, counts: [10, 200], image: "cci-big4-38-special.jpg" }),
   ammo({ slug: "cci-shotshell-45-acp", name: "CCI Shotshell .45 ACP 120gr", brand: "CCI", type: "handgun", caliber: ".45 ACP", grain: 120, bullet: "Lead shot", ppr: 1.7, counts: [10, 200], image: "cci-shotshell-45-acp.webp" }),
+  // Added 2026-12-17: grain, shot size and part number read off each box.
+  ammo({ slug: "cci-big4-45-colt", name: "CCI Big 4 Shotshell .45 Colt 140gr", brand: "CCI", type: "handgun", caliber: ".45 Colt", grain: 140, bullet: "#4 lead shot", ppr: 2.2, counts: [10, 200], image: "cci-big4-45-colt.webp", rating: 0, reviews: 0, mpn: "3722CC",
+    extra: [["Shot size", "#4"], ["Box", "10 cartridges"]] }),
+  ammo({ slug: "cci-shotshell-38-357", name: "CCI Shotshell .38 Special / .357 Mag 100gr", brand: "CCI", type: "handgun", caliber: ".38 Special", grain: 100, bullet: "#9 lead shot", ppr: 1.6, counts: [10, 200], image: "cci-shotshell-38-357.jpg", rating: 0, reviews: 0, mpn: "3738",
+    extra: [["Fits", ".38 Special and .357 Magnum"], ["Shot size", "#9"], ["Box", "10 cartridges"]] }),
+  ammo({ slug: "cci-shotshell-44", name: "CCI Shotshell .44 Special / .44 Mag 140gr", brand: "CCI", type: "handgun", caliber: ".44 Special", grain: 140, bullet: "#9 lead shot", ppr: 2.0, counts: [10, 200], image: "cci-shotshell-44.webp", rating: 0, reviews: 0, mpn: "3979",
+    extra: [["Fits", ".44 Special and .44 Magnum"], ["Shot size", "#9"], ["Box", "10 cartridges"]] }),
   ammo({ slug: "hornady-whitetail-350-legend", name: "Hornady American Whitetail 350 Legend 170gr", brand: "Hornady", type: "rifle", caliber: "350 Legend", grain: 170, bullet: "InterLock SP", ppr: 1.3, counts: [20, 300], image: "hornady-whitetail-350-legend.jpg", trending: true }),
   ammo({ slug: "hornady-whitetail-450-bushmaster", name: "Hornady American Whitetail 450 Bushmaster 245gr", brand: "Hornady", type: "rifle", caliber: "450 Bushmaster", grain: 245, bullet: "InterLock SP", ppr: 1.75, counts: [20, 500], image: "hornady-whitetail-450-bushmaster.jpg" }),
   ammo({ slug: "winchester-deer-season-30-30", name: "Winchester Deer Season XP 30-30 150gr", brand: "Winchester", type: "rifle", caliber: "30-30 Win", grain: 150, bullet: "Extreme Point", ppr: 1.55, counts: [20, 200], image: "winchester-deer-season-30-30.webp" }),
@@ -769,6 +789,60 @@ ${SHIPS_FFL}`,
 
 ${SHIPS_FFL}`,
   },
+  "glock-21-gen4": {
+    s: "Glock 21 Gen4 .45 ACP full-size: 13+1 rounds, 4.61″ barrel and interchangeable backstraps. Glock's classic full-size .45. Ships to your FFL.",
+    d: `The Glock 21 is Glock's full-size .45 ACP: a 4.61″ barrel, 13-round double-stack magazines and the soft, pushing recoil the .45 is known for. Gen4 adds interchangeable backstraps so you can size the grip to your hand, a reversible magazine catch and a dual recoil spring.
+
+${SHIPS_FFL}`,
+  },
+  "glock-35-gen4": {
+    s: "Glock 35 Gen4 .40 S&W long slide: 15+1 rounds, 5.31″ barrel, adjustable rear sight and a longer sight radius for competition. Ships to your FFL.",
+    d: `The Glock 35 is the long-slide .40 S&W built for competition, with a 5.31″ barrel and a longer sight radius that makes precise shots easier. It comes with an adjustable rear sight and 15-round magazines. Gen4 adds interchangeable backstraps, a reversible magazine catch and a dual recoil spring.
+
+${SHIPS_FFL}`,
+  },
+  "glock-17l": {
+    s: "Glock 17L 9mm long slide: 17+1 rounds and a 6.02″ barrel, the longest sight radius in Glock's 9mm line. Built for competition. Ships to your FFL.",
+    d: `The Glock 17L is the long-slide competition 9mm: a 6.02″ barrel on the full-size Glock 17 frame, giving it the longest sight radius of any Glock 9mm. It takes standard 17-round Glock 9mm magazines.
+
+${SHIPS_FFL}`,
+  },
+  "glock-31-gen3": {
+    s: "Glock 31 Gen3 .357 SIG full-size: 15+1 rounds and a 4.49″ barrel on the G17-size frame. A fast, flat-shooting cartridge. Ships to your FFL dealer.",
+    d: `The Glock 31 puts .357 SIG, a bottlenecked cartridge known for high velocity and smooth feeding, in the full-size Glock 17 and 22 frame. 15-round magazines, a 4.49″ barrel, the finger-groove Gen3 grip and an accessory rail. It shares magazines with the .40 S&W Glock 22.
+
+${SHIPS_FFL}`,
+  },
+  "glock-23-gen3": {
+    s: "Glock 23 Gen3 .40 S&W compact: 13+1 rounds and a 4.02″ barrel on the G19-size frame. Finger-groove grip and accessory rail. Ships to your FFL.",
+    d: `The Glock 23 is the Glock 19-size compact chambered in .40 S&W: a 4.02″ barrel, 13-round magazines and the same holster footprint as the G19. This Gen3 has the finger-groove grip and an accessory rail, and it also takes Glock 22 magazines.
+
+${SHIPS_FFL}`,
+  },
+  "glock-32-gen3": {
+    s: "Glock 32 Gen3 .357 SIG compact: 13+1 rounds and a 4.02″ barrel in the G19-size frame. A high-velocity compact for carry. Ships to your FFL dealer.",
+    d: `The Glock 32 is the compact .357 SIG Glock, built on the same frame as the Glock 19 and Glock 23. 13-round magazines, a 4.02″ barrel, the finger-groove Gen3 grip and an accessory rail. It shares magazines with the .40 S&W Glock 23.
+
+${SHIPS_FFL}`,
+  },
+  "glock-38": {
+    s: "Glock 38 .45 GAP compact: 8+1 rounds and a 4.02″ barrel on a G19-size frame. .45-caliber power in a 9mm-size grip. Ships to your FFL dealer.",
+    d: `The Glock 38 is chambered in .45 GAP (Glock Automatic Pistol), a shorter .45 cartridge made to fit a 9mm-size frame. You get a 4.02″ barrel and 8-round magazines on a grip the size of the Glock 19's. .45 GAP is not interchangeable with .45 ACP and is harder to find, so check your local ammunition supply before you buy.
+
+${SHIPS_FFL}`,
+  },
+  "glock-36": {
+    s: "Glock 36 .45 ACP slimline subcompact: single-stack 6+1 rounds and a 3.78″ barrel, slimmer than the G30 for concealed carry. Ships to your FFL.",
+    d: `The Glock 36 is a single-stack .45 ACP built for concealed carry: a 3.78″ barrel, 6-round magazines and a frame noticeably slimmer than the double-stack Glock 30. It uses its own magazines, not those of the other .45 ACP Glocks.
+
+${SHIPS_FFL}`,
+  },
+  "glock-39": {
+    s: "Glock 39 .45 GAP subcompact: 6+1 rounds and a 3.43″ barrel on the G26-size frame. A short .45 for deep concealment. Ships to your FFL dealer.",
+    d: `The Glock 39 is the subcompact .45 GAP Glock, the same size as the Glock 26: a 3.43″ barrel and 6-round magazines. .45 GAP is a shortened .45 cartridge made to fit a 9mm-size grip. It is not interchangeable with .45 ACP and is harder to find, so check your local ammunition supply before you buy.
+
+${SHIPS_FFL}`,
+  },
   "ati-milsport-9mm-pistol": {
     s: "ATI Milsport 9mm AR pistol: 5.5″ barrel, flash can, M-LOK handguard and blade pistol brace. Ships to your local FFL dealer.",
     d: `An AR-pattern pistol in 9mm: the familiar AR controls and ergonomics with a short 5.5″ barrel, a flash can, an M-LOK handguard for lights and grips, and a blade-style pistol brace. Cheap to shoot and easy to handle.
@@ -835,6 +909,18 @@ This 9mm load fires a 124-grain bullet at 1,150 fps from a 4″ test barrel. Nic
   "cci-shotshell-45-acp": {
     s: "CCI Shotshell .45 ACP: a shot load for snakes and pests at close range. Built for pest control, not defense.",
     d: `A .45 ACP shotshell from CCI for dispatching snakes and small pests at close range. Shot loads may not cycle every semi-automatic pistol, so expect to cycle the slide by hand.`,
+  },
+  "cci-big4-45-colt": {
+    s: "CCI Big 4 Shotshell .45 Colt, 140 grains of #4 shot: larger shot for more penetration on snakes and pests at close range. 10 per box.",
+    d: `CCI's Big 4 shotshells carry larger #4 shot than standard shot loads, for more penetration on snakes and small pests at close range. This .45 Colt load holds 140 grains of shot in a capsule and comes 10 to a box. Made for pest control, not self-defense.`,
+  },
+  "cci-shotshell-38-357": {
+    s: "CCI Shotshell .38 Special / .357 Magnum, 100 grains of #9 shot: one load for both revolvers, for snakes and pests at close range. 10 per box.",
+    d: `A #9 shot load from CCI for dispatching snakes and small pests at close range. It fires from both .38 Special and .357 Magnum revolvers and carries 100 grains of shot in a plastic capsule, 10 to a box. Made for pest control, not self-defense.`,
+  },
+  "cci-shotshell-44": {
+    s: "CCI Shotshell .44 Special / .44 Magnum, 140 grains of #9 shot: one load for both revolvers, for snakes and pests at close range. 10 per box.",
+    d: `A #9 shot load from CCI for snakes and small pests at close range. It fires from both .44 Special and .44 Magnum revolvers and carries 140 grains of shot in a plastic capsule, 10 to a box. Made for pest control, not self-defense.`,
   },
   "hornady-whitetail-350-legend": {
     s: "Hornady American Whitetail 350 Legend 170gr InterLock: a proven deer load for straight-wall-cartridge states. Priced per round.",
@@ -1050,7 +1136,17 @@ export type Order = {
   date: string; // ISO
   status: OrderStatus;
   items: OrderItem[];
-  ffl?: { name: string; address: string };
+  /** Where the firearm ships: a snapshot of the dealer taken when the order was placed.
+   *  source "buyer" = entered at checkout; verifiedAt = the owner confirmed the license. */
+  ffl?: {
+    name: string;
+    address: string;
+    license?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    source?: "store" | "buyer";
+    verifiedAt?: string | null;
+  };
   carrier: string;
   tracking: string;
   events: { status: OrderStatus; at: string | null; note?: string | null }[];

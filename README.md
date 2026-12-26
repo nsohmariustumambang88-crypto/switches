@@ -148,7 +148,8 @@ The account is whichever one `NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME` in `.env.local`
 - **Support phone:** a placeholder. Change it in Admin → Settings and `src/config/site.ts`.
 - **Commercial data:** prices, ratings and review counts are placeholders. Edit them in Admin → Products after seeding.
 - **Product facts:** names and specs come from the supplied image filenames. The client must verify them.
-- **FFL dealers:** the three seeded dealers are samples. Manage the real list in Admin → FFL dealers.
+- **FFL dealers:** the three seeded dealers are samples. Manage the real list in Admin → FFL dealers. Buyers can also enter their own dealer at checkout (business name, FFL number, licensed address, phone); with no dealers listed, that's the only option. The dealer must be in the buyer's home state.
+- **Before a firearm ships:** open the order in Admin → Orders, look the license up on ATF FFL eZ Check, get a signed copy from the dealer, then press **Mark license verified**. Until then the order can't be marked shipped. Ship only to the premises address on the license.
 - **Payments:** crypto only (BTC, ETH) through NOWPayments. Set `NOWPAYMENTS_API_KEY` and `NOWPAYMENTS_IPN_SECRET` in Vercel. Each payment tells NOWPayments to call `/api/webhooks/nowpayments`, built from `NEXT_PUBLIC_SITE_URL`. Check that NOWPayments' terms allow this product category before going live. Ship only orders the admin shows as Paid.
 - **Firearm orders:** Admin → Settings → Firearm orders. On: handguns ship to the FFL dealer the buyer picks. Off: handguns are browse-only, the dealer list is hidden and the server refuses firearm orders. Ammunition, triggers and parts sell either way. Firearms always go to an FFL dealer; there is no direct-to-buyer option.
 - **Returns policy:** the text on the product page is a placeholder.

@@ -22,7 +22,7 @@ Images are served from Cloudinary (the account set in `.env.local`, folder `stor
 | `/shop/9mm-self-defense-ammo` | `shop/9mm-self-defense-ammo/page.tsx` | `getProducts("ammunition")` filtered by `selfDefense9mm.matches` (`src/lib/collections.ts`) | curated landing page for the "9mm self defense ammo" search; any 9mm hollow point added in the admin appears automatically, FMJ never does |
 | `/product/[slug]` | `product/[slug]/page.tsx`, `product-buy.tsx` | `getProduct`, `getCategory`, `getRelated` | `POST/DELETE /api/wishlist` (signed in, via the heart) |
 | `/cart` | `cart/cart-view.tsx` | — | local store only |
-| `/checkout` | `checkout/checkout-view.tsx` | — | `GET /api/ffl-dealers` (static, sorted locally; only while firearm orders are on), `POST /api/orders` → redirects to the pay page; BTC or ETH only; pre-fills from this device's last checkout |
+| `/checkout` | `checkout/checkout-view.tsx` | — | `GET /api/ffl-dealers` (static, sorted locally; only while firearm orders are on). With a firearm: pick a listed dealer or enter your own (name, FFL number, licensed address, phone) in your home state. `POST /api/orders` → redirects to the pay page; BTC or ETH only; pre-fills from this device's last checkout |
 | `/orders/[id]/pay` | `orders/[id]/pay/page.tsx` → `pay-view.tsx` | — | `GET /api/orders/:id/payment?t=` every 10 s while the payment is open; shows the exact coin amount and one-time address |
 | `/orders` | `orders/orders-view.tsx` | — | `GET /api/orders` (signed in) |
 | `/orders/[id]` | `orders/[id]/track-view.tsx` | — | `GET /api/orders/:id` (signed in), `GET /api/orders/:id/payment` (guests, with the pay token); "Buy again" may call `GET /api/products?slugs=` |
@@ -61,6 +61,7 @@ The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no ne
 | `/admin/learn/new` | `learn/new/page.tsx` → `components/admin/article-form.tsx` | `POST /api/admin/articles` |
 | `/admin/learn/[id]` | `learn/[id]/edit-guide.tsx` → `article-form.tsx` | `GET`, `PATCH`, `DELETE /api/admin/articles/:id` |
 | `/admin/customers` | `customers/page.tsx` | `GET /api/admin/customers`, `PATCH /api/admin/customers/:id` |
+| `/admin/messages` | `messages/page.tsx` | `GET /api/admin/support`, `PATCH /api/admin/support/:id` |
 | `/admin/dealers` | `dealers/page.tsx` | `GET`, `POST /api/admin/dealers`, `PATCH`, `DELETE /api/admin/dealers/:id` |
 | `/admin/media` | `media/page.tsx` | `GET`, `DELETE /api/admin/media`, `POST /api/admin/media/sign` |
 | `/admin/settings` | `settings/page.tsx` | `GET`, `PUT /api/admin/settings` |
@@ -77,8 +78,9 @@ The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no ne
 | GET | `/api/products/:slug` | — | — | `{ product, related[] }` · 404 |
 | GET | `/api/ffl-dealers` | — | — | `{ sample, paused, dealers[] }`. Static and CDN-cached; the browser sorts by ZIP with `sortDealersByZip`. Empty with `paused: true` while firearm orders are off |
 | GET | `/api/settings` | — | — | store name, contacts, shipping rule, preview flag |
-| POST | `/api/orders` | optional session | `{ email, items[{slug,qty,rounds?}], billing{name,line1,city,state,zip}, fflDealerId?, payment:"btc"\|"eth", delivery:"standard"\|"express", attested:true }` | `201 { order, payUrl }` · 400/409 with message · 502 payment couldn't start (order cancelled, stock released) · 503 payments or database not configured |
+| POST | `/api/orders` | optional session | `{ email, items[{slug,qty,rounds?}], billing{name,line1,city,state,zip}, fflDealerId? \| fflDealer?{name,license,address,city,state,zip,phone,email?}, payment:"btc"\|"eth", delivery:"standard"\|"express", attested:true }` | `201 { order, payUrl }` · 400/409 with message · 502 payment couldn't start (order cancelled, stock released) · 503 payments or database not configured |
 | POST | `/api/subscribe` | — | `{ email, country?, source?, website (honeypot) }` | `201 { ok }` · 400 · 503 demo |
+| POST | `/api/support` | — | `{ name, email, phone?, contactBy: email\|call\|text, message, source?, cart?, website (honeypot) }` | `201 { ok }` · 400 · 429 · 503 demo |
 | GET | `/api/orders` | session | — | `{ orders[] }` (own) |
 | GET | `/api/orders/:id` | session (owner or admin) | — | `{ order }` · 404 |
 | GET | `/api/orders/:id/payment` | pay token `?t=`, or session (owner or admin) | — | `{ payment }`: status, coin, amount, address. Re-reads NOWPayments at most every 20 s while open · 404 |
@@ -95,11 +97,13 @@ The proxy (`src/proxy.ts`) matches `/admin/*` and `/api/admin/*` and makes no ne
 
 - prices and round-count packs from the database
 - stock, reserved atomically with `decrement_stock`
-- an active FFL dealer for any firearm
+- an FFL dealer for any firearm: an active listed dealer (`fflDealerId`) or a buyer-entered one (`fflDealer`, with a well-formed license number of a type that can take a transfer). Either way it must be in the buyer's home state (`billing.state`). The dealer is snapshotted on the order
 - firearm orders switched on (Admin → Settings → Firearm orders), else 409
 - the age attestation
 
 Then it opens a NOWPayments payment for the server's USD total and returns a signed pay link. A payment update only counts if its payment id matches and the amount is within $0.01. `paid` is final. `expired` or `failed` cancels an unshipped order and releases its stock. Ship only orders marked Paid.
+
+A firearm order can't move to shipped (or later) until the owner has checked the dealer's license (ATF FFL eZ Check plus a signed copy) and marked it verified on the order page (`PATCH … { fflVerified: true }` sets `orders.ffl_verified_at`); until then the API returns 409.
 
 ### Admin
 
@@ -114,9 +118,11 @@ Admin routes need an admin session. In demo mode, GET returns sample data and wr
 | GET / POST | `/api/admin/articles` | POST: `articleInput` (see `lib/data/admin-articles.ts`) | `{ articles[], authors[] }` / `201 { article }` |
 | GET / PATCH / DELETE | `/api/admin/articles/:id` | PATCH: `articleInput` | `{ article, authors[] }` / `{ ok }` |
 | GET | `/api/admin/orders` | `status, q` | `{ orders[] }` |
-| GET / PATCH | `/api/admin/orders/:id` | `{ status?, carrier?, tracking?, note? }` | `{ order }`; a status change logs an `order_events` row |
+| GET / PATCH | `/api/admin/orders/:id` | `{ status?, carrier?, tracking?, note?, fflVerified? }` | `{ order }`; a status change logs an `order_events` row. 409 when shipping a firearm order whose FFL license isn't verified |
 | GET | `/api/admin/customers` | — | `{ customers[] }` with orders and spend |
 | PATCH | `/api/admin/customers/:id` | `{ role }` | `{ ok }` (you can't demote yourself) |
+| GET | `/api/admin/support` | — | `{ messages[] }` open first |
+| PATCH | `/api/admin/support/:id` | `{ handled }` | `{ ok }` |
 | GET / POST | `/api/admin/dealers` | POST: `dealerInput` | `{ dealers[] }` / `201 { dealer }` |
 | PATCH / DELETE | `/api/admin/dealers/:id` | PATCH: `dealerInput` | `{ dealer }` / `{ ok }` |
 | GET / PUT | `/api/admin/settings` | PUT: `{ store, shipping, preview }` | `{ settings }` |
@@ -166,6 +172,7 @@ Catalog, dealer and settings writes call `revalidateTag(…, { expire: 0 })`, so
 | `settings` | store, shipping and preview settings | read, insert, update |
 | `authors`, `articles` | `/learn` guides | read, write |
 | `subscribers` | email list (international notify-me) | read, insert |
+| `support_messages` | checkout “Talk to support” questions | read, insert, update |
 | `audit_log` | back-office actions and sign-ins | read, insert only |
 | `_migrations` | migration ledger | none |
 

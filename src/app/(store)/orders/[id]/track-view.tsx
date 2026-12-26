@@ -193,6 +193,10 @@ export function TrackView({ id }: { id: string }) {
                   <span className="label-caps text-ink-2">FFL dealer</span>
                   <strong className="mt-1.5 block">{order.ffl.name}</strong>
                   {order.ffl.address}
+                  {order.ffl.license && <span className="mt-1 block font-mono text-xs text-ink-2">FFL {order.ffl.license}</span>}
+                  {!cancelled && order.status === "placed" && !order.ffl.verifiedAt && (
+                    <span className="mt-1.5 block text-xs text-ink-2">We check the dealer’s license with the ATF before the firearm ships.</span>
+                  )}
                 </p>
               </div>
             )}

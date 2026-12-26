@@ -4,6 +4,7 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import { getProduct as builtinProduct, type Order, type Product } from "@/lib/catalog";
 import { DEFAULT_SHIPPING, shippingCost, type Delivery } from "@/lib/delivery";
+import type { OwnDealer } from "@/lib/ffl";
 
 export type CartLine = {
   key: string;
@@ -22,7 +23,9 @@ export type SavedCheckout = {
   zip: string;
   phone: string;
   email: string;
+  /** A dealer from the store's list, or "own" for the buyer-entered dealer below. */
   dealerId: string;
+  ownDealer?: OwnDealer | null;
   /** Coin last paid with (older saves may say card / ach). */
   pay: string;
   delivery?: Delivery;

@@ -1,6 +1,6 @@
 import { admin, adminWrite, body, fail, isResponse } from "@/lib/api";
 import { audit } from "@/lib/audit";
-import { getOrderById, orderUpdate, updateOrderAdmin } from "@/lib/data/orders";
+import { OrderError, getOrderById, orderUpdate, updateOrderAdmin } from "@/lib/data/orders";
 import { demoAdminOrders } from "@/lib/data/demo-admin";
 
 type Ctx = RouteContext<"/api/admin/orders/[id]">;
@@ -15,14 +15,21 @@ export async function GET(_req: Request, ctx: Ctx) {
   return Response.json({ demo: gate.demo, order });
 }
 
-/** PATCH /api/admin/orders/:id — { status?, carrier?, tracking?, note? }; a status change logs an event. */
+/** PATCH /api/admin/orders/:id — { status?, carrier?, tracking?, note?, fflVerified? }; a status change logs an event.
+ *  A firearm order can't move to shipped (or later) until its FFL license is verified: 409. */
 export async function PATCH(req: Request, ctx: Ctx) {
   const gate = await adminWrite();
   if (isResponse(gate)) return gate;
   const { id } = await ctx.params;
   const data = await body(req, orderUpdate);
   if (isResponse(data)) return data;
-  const order = await updateOrderAdmin(id, data);
+  let order;
+  try {
+    order = await updateOrderAdmin(id, data);
+  } catch (e) {
+    if (e instanceof OrderError) return fail(e.status, e.message);
+    throw e;
+  }
   if (!order) return fail(404, "Order not found.");
   await audit(gate.viewer.email, "order.update", id, data);
   return Response.json({ order });

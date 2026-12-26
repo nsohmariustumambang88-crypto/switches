@@ -336,6 +336,21 @@ html[data-splash="seen"] [data-splash-root] {
   }
 }
 
+/* Support chat (Chatwoot). The panel is Chatwoot's own iframe, so only its frame
+   is ours: square poster corners, ink rule, and clear of our Chat button. */
+@media (min-width: 768px) {
+  .woot-widget-holder.woot-widget--without-bubble:not(.woot--hide) {
+    right: 1.5rem !important;
+    bottom: 5.25rem !important;
+    max-height: min(640px, calc(100dvh - 6.5rem)) !important;
+    border-radius: var(--radius) !important;
+  }
+  .woot-widget-holder.woot-widget--without-bubble:not(.woot--hide):not(.has-unread-view) {
+    border: 1px solid var(--ink);
+    box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.45) !important;
+  }
+}
+
 /* Reduced motion: no CSS motion at all (GSAP checks the same query itself).
    Using `none` rather than a tiny duration keeps Base UI from seeing both a
    transition and an animation on the same panel. */
