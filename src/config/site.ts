@@ -30,7 +30,7 @@ export const site = {
    */
   indexable: !process.env.VERCEL_ENV || process.env.VERCEL_ENV === "production",
   supportEmail: "support@borelinearms.com", // create this mailbox once the domain is registered
-  supportPhone: "(000) 000-0000", // PLACEHOLDER
+  supportPhone: "+1 (760) 223-8712",
   minimumAge: 21,
   /**
    * Preview build: prices, ratings, review counts and the shipping rule are

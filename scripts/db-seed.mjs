@@ -16,7 +16,7 @@ if (!url) {
 const sql = postgres(url, { ssl: "require", max: 1, prepare: false, onnotice: () => {} });
 
 const settings = {
-  store: { name: "Boreline Arms", tagline: "Licensed firearms, ammunition & parts", supportEmail: "support@borelinearms.com", supportPhone: "(000) 000-0000" },
+  store: { name: "Boreline Arms", tagline: "Licensed firearms, ammunition & parts", supportEmail: "support@borelinearms.com", supportPhone: "+1 (760) 223-8712" },
   shipping: DEFAULT_SHIPPING,
   preview: { enabled: true },
 };

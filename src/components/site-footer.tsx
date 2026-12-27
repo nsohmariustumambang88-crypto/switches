@@ -10,7 +10,7 @@ export function SiteFooter() {
         <div className="md:col-span-3">
           <p className="max-w-sm text-sm leading-relaxed text-ink-2">{site.description}</p>
           <p className="mt-6 text-sm font-bold">{site.supportEmail}</p>
-          <p className="text-sm text-ink-2">{site.supportPhone}</p>
+          <a href={`tel:${site.supportPhone.replace(/[^+\d]/g, "")}`} className="block text-sm text-ink-2 hover:underline">{site.supportPhone}</a>
         </div>
         <nav aria-label="Shop" className="md:col-span-2">
           <p className="label-caps text-ink-2">Shop</p>
