@@ -193,7 +193,7 @@ store_app can't create, alter, drop or truncate anything. Triggers: `touch_produ
 | --- | --- |
 | `npm run dev` / `build` / `start` | Next.js |
 | `npm run db:migrate` | applies `db/migrations/*.sql` once each as the owner (`DATABASE_URL_UNPOOLED`), then re-applies the store_app grants |
-| `npm run db:seed` | upserts categories, products, packs, sample dealers, settings and the guides, as store_app |
+| `npm run db:seed` | upserts categories, products, packs, starter dealers, settings and the guides, as store_app |
 | `npm run db:make-admin -- you@example.com` | promotes an existing account to admin (and signs it out everywhere) |
 | `npm run admin:hash` | hashes a new owner password read from stdin |
 | `npm run cloudinary:upload` | uploads `public/catalog/**` to `storefront/catalog/` (pass words to upload only matching files) |

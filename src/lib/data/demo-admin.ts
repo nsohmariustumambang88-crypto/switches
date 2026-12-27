@@ -1,4 +1,4 @@
-import { demoDealers, demoOrders, getProduct, products } from "@/lib/catalog";
+import { starterDealers, demoOrders, getProduct, products } from "@/lib/catalog";
 import type { Stats } from "@/lib/data/admin";
 import { ORDER_STATUSES } from "@/lib/data/orders";
 
@@ -16,7 +16,7 @@ export const demoAdminOrders = () =>
     return { ...o, items, email: "customer@example.com", subtotal, shipping: 0, total: subtotal, payment: "card" as const };
   });
 
-export const demoAdminDealers = () => demoDealers.map((d) => ({ ...d, active: true }));
+export const demoAdminDealers = () => starterDealers.map((d) => ({ ...d, active: true }));
 
 export function demoStats(): Stats {
   const orders = demoAdminOrders();

@@ -1,6 +1,6 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { db, hasDatabase } from "@/lib/db";
-import { demoDealers, sortDealersByZip, type Dealer } from "@/lib/catalog";
+import { starterDealers, sortDealersByZip, type Dealer } from "@/lib/catalog";
 
 export const DEALERS_TAG = "dealers";
 
@@ -34,18 +34,19 @@ export function rowToDealer(r: DealerRow): Dealer {
   };
 }
 
-/** Active dealers, cached. Falls back to the sample dealers. */
+/** Active dealers, cached. If the read fails the list is empty and buyers enter their own dealer. */
 export async function getDealers(): Promise<Dealer[]> {
   "use cache";
   cacheTag(DEALERS_TAG);
   cacheLife("max"); // invalidated on admin writes via revalidateTag
-  if (!hasDatabase) return demoDealers;
+  if (!hasDatabase) return starterDealers;
   try {
     const rows = await db()<DealerRow[]>`select * from ffl_dealers where active order by name`;
     return rows.map(rowToDealer);
   } catch (e) {
-    console.error("[dealers] database read failed; serving sample dealers.", e);
-    return demoDealers;
+    console.error("[dealers] database read failed; serving an empty list.", e);
+    cacheLife("minutes"); // retry soon, don't keep the empty list
+    return [];
   }
 }
 

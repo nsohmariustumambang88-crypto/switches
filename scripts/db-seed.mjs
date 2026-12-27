@@ -1,9 +1,9 @@
-// Seeds categories, products, packs, sample FFL dealers, settings and the /learn
+// Seeds categories, products, packs, starter FFL dealers, settings and the /learn
 // guides from src/lib (Node strips the TypeScript types). Idempotent (upserts).
 // Runs as the least-privilege app role (DATABASE_URL) — seeding needs no schema rights.
 // Usage: npm run db:seed
 import postgres from "postgres";
-import { categories, products } from "../src/lib/catalog.ts";
+import { categories, products, starterDealers } from "../src/lib/catalog.ts";
 import { authors, builtinArticles } from "../src/lib/learn.ts";
 import { DEFAULT_SHIPPING } from "../src/lib/delivery.ts";
 
@@ -14,13 +14,6 @@ if (!url) {
   process.exit(1);
 }
 const sql = postgres(url, { ssl: "require", max: 1, prepare: false, onnotice: () => {} });
-
-// PLACEHOLDER dealers — replace from the admin (Admin → FFL dealers).
-const dealers = [
-  { name: "Demo Dealer — Range & Supply", address: "100 Sample Ave", city: "Austin", state: "TX", zip: "78701" },
-  { name: "Demo Dealer — Gunsmith Co.", address: "220 Example St", city: "Round Rock", state: "TX", zip: "78664" },
-  { name: "Demo Dealer — Outdoor Outfitters", address: "48 Placeholder Rd", city: "Cedar Park", state: "TX", zip: "78613" },
-];
 
 const settings = {
   store: { name: "Boreline Arms", tagline: "Licensed firearms, ammunition & parts", supportEmail: "support@borelinearms.com", supportPhone: "(000) 000-0000" },
@@ -70,8 +63,9 @@ try {
 
     const [{ count }] = await tx`select count(*)::int as count from ffl_dealers`;
     if (count === 0) {
-      for (const d of dealers) {
-        await tx`insert into ffl_dealers (name, address, city, state, zip) values (${d.name}, ${d.address}, ${d.city}, ${d.state}, ${d.zip})`;
+      for (const d of starterDealers) {
+        await tx`insert into ffl_dealers (name, license_no, address, city, state, zip, phone, email, transfer_fee)
+                 values (${d.name}, ${d.licenseNo ?? null}, ${d.address}, ${d.city}, ${d.state}, ${d.zip}, ${d.phone ?? null}, ${d.email ?? null}, ${d.transferFee ?? null})`;
       }
     }
 

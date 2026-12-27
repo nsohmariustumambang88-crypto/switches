@@ -109,10 +109,14 @@ export function CheckoutView() {
       });
     return () => ctrl.abort();
   }, [needDealers, setFirearmsOnline]);
-  // No dealers listed yet (or "my own dealer" picked): the buyer enters their FFL.
-  const usingOwn = needDealers && dealersLoaded && (allDealers.length === 0 || dealer === OWN);
   const zip = addr.zip.replace(/\D/g, "").slice(0, 5);
-  const dealers = useMemo(() => sortDealersByZip(allDealers, zip), [allDealers, zip]);
+  // A handgun can only go to a dealer in the buyer's home state, so list only those.
+  const dealers = useMemo(
+    () => sortDealersByZip(addr.state ? allDealers.filter((d) => d.state === addr.state) : allDealers, zip),
+    [allDealers, addr.state, zip]
+  );
+  // None listed in that state (or "my own dealer" picked): the buyer enters their FFL.
+  const usingOwn = needDealers && dealersLoaded && (dealers.length === 0 || dealer === OWN);
 
   const setZip = (value: string) => {
     const next = value.replace(/[^\d-]/g, "").slice(0, 10);
@@ -390,6 +394,7 @@ export function CheckoutView() {
                               </strong>
                               <span className="text-ink-2">{dealerAddress(d)}</span>
                               <span className="mt-1 block text-xs text-ink-2">
+                                {d.phone ? `${d.phone} · ` : ""}
                                 {d.transferFee != null ? `Transfer fee ${money(d.transferFee)}` : "Transfer fee set by dealer"}
                               </span>
                             </span>
@@ -410,12 +415,15 @@ export function CheckoutView() {
                         </Label>
                       </RadioGroup>
                     )}
+                    {dealersLoaded && dealers.length === 0 && allDealers.length > 0 && (
+                      <p className="text-sm text-ink-2">We don’t list a dealer in {addr.state} yet. Enter any gun shop there that accepts transfers.</p>
+                    )}
                     {usingOwn && <OwnDealerForm value={own} onChange={setOwn} homeState={addr.state} />}
                     {dealersLoaded && dealers.length > 0 && !usingOwn && (
                       <p className="mt-3 text-xs text-ink-2">
                         {sampleDealers
-                          ? "Sample dealers for the demo — real dealers load once the database is connected."
-                          : "Sorted by your ZIP code. Not listed? Choose “Use my own dealer”."}
+                          ? "Demo mode: no order is sent to these shops."
+                          : "Independent shops, not part of Boreline Arms. Call first to confirm they’ll take your transfer and their fee, which you pay them when you collect. Not listed? Choose “Use my own dealer”."}
                       </p>
                     )}
                   </section>

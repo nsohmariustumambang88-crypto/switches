@@ -1180,11 +1180,16 @@ export type Dealer = {
   active?: boolean;
 };
 
-// PLACEHOLDER dealers used until the database is connected (seeded into the DB by db:seed).
-export const demoDealers: Dealer[] = [
-  { id: "ffl-1", name: "Demo Dealer — Range & Supply", address: "100 Sample Ave", city: "Austin", state: "TX", zip: "78701" },
-  { id: "ffl-2", name: "Demo Dealer — Gunsmith Co.", address: "220 Example St", city: "Round Rock", state: "TX", zip: "78664" },
-  { id: "ffl-3", name: "Demo Dealer — Outdoor Outfitters", address: "48 Placeholder Rd", city: "Cedar Park", state: "TX", zip: "78613" },
+// Independent shops whose own websites say they take incoming transfers from other
+// dealers (read December 27, 2026). Seeded into an empty dealer table by db:seed; the
+// live list is managed in Admin → FFL dealers. Fees are for one handgun, paid to the shop.
+// licenseNo only where the shop publishes it: never guess one.
+export const starterDealers: Dealer[] = [
+  { id: "ffl-tx", name: "Primary Arms", address: "3219 South Sam Houston Parkway East, Ste 100", city: "Houston", state: "TX", zip: "77047", phone: "713-344-9600", email: "info@primaryarms.com", transferFee: 45 },
+  { id: "ffl-az", name: "Guns 2 Ammo", licenseNo: "9-86-013-07-7F-11422", address: "6030 E Main St, Suite 103", city: "Mesa", state: "AZ", zip: "85205", phone: "602-715-2677", email: "sales@guns2ammo.com", transferFee: 30 },
+  { id: "ffl-fl", name: "Florida Pawn & Gun", address: "9318 East Colonial Drive", city: "Orlando", state: "FL", zip: "32817", phone: "407-745-5644", email: "info@floridapawnandgun.com", transferFee: 50 },
+  { id: "ffl-nc", name: "Blackstone Shooting Sports", address: "2001 Wilkinson Blvd", city: "Charlotte", state: "NC", zip: "28208", phone: "704-414-6020", email: "ffl@blackstoneshooting.com", transferFee: 75 },
+  { id: "ffl-oh", name: "Vance Outdoors", address: "3723 Cleveland Ave", city: "Columbus", state: "OH", zip: "43224", phone: "614-471-7000", email: "shop@vanceoutdoors.com", transferFee: 50 },
 ];
 
 export function dealerAddress(d: Pick<Dealer, "address" | "city" | "state" | "zip">) {
