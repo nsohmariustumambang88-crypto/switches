@@ -59,7 +59,7 @@ export function SiteFooter() {
           Some products cannot ship to certain states. Know your local laws.
           {site.preview && (
             <strong className="mt-2 block font-bold text-ink">
-              Preview build: prices, ratings, review counts and shipping terms are placeholder data.
+              Star ratings and review counts are sample data.
             </strong>
           )}
         </p>
