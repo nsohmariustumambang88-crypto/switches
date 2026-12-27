@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { dealerAddress, sortDealersByZip, type Dealer, type Order } from "@/lib/catalog";
 import { US_STATES, stateFromZip } from "@/lib/us";
 import { COINS, coinInfo, type Coin } from "@/lib/payments";
+import { RETURN_DAYS } from "@/lib/returns";
 import { emptyOwnDealer, normalizeFflLicense, ownDealerErrors, sameStateMessage, type OwnDealer } from "@/lib/ffl";
 import { money } from "@/lib/format";
 import { SHIPPING, linePrice, totals, useProductLookup, useStore } from "@/lib/store";
@@ -547,6 +548,12 @@ export function CheckoutView() {
                     </dd>
                   </div>
                 </dl>
+                <p className="text-sm leading-relaxed text-ink-2">
+                  Handguns and ammunition are final sale. Unused triggers, parts and accessories can come back within {RETURN_DAYS} days.{" "}
+                  <Link href="/returns" target="_blank" className="font-semibold text-ink underline underline-offset-2">
+                    Returns &amp; refunds
+                  </Link>
+                </p>
                 <label className="flex cursor-pointer items-start gap-3 rounded-lg bg-surface p-4 text-sm leading-relaxed">
                   <Checkbox checked={attest} onCheckedChange={(c) => setAttest(!!c)} className="mt-0.5" />
                   <span>

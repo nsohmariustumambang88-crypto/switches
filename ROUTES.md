@@ -28,6 +28,7 @@ Images are served from Cloudinary (the account set in `.env.local`, folder `stor
 | `/orders/[id]` | `orders/[id]/track-view.tsx` | — | `GET /api/orders/:id` (signed in), `GET /api/orders/:id/payment` (guests, with the pay token); "Buy again" may call `GET /api/products?slugs=` |
 | `/favorites` | `favorites/favorites-view.tsx` | — | `GET /api/products?slugs=` for unseen favorites |
 | `/profile` | `profile/profile-view.tsx` | — | `POST /api/auth/sign-out`; links to `/admin` for admins |
+| `/returns` | `returns/page.tsx` (policy in `lib/returns.ts`) | `getSettings` | — |
 | `/shipping` | `shipping/page.tsx` + `components/notify-signup.tsx` | `getSettings` | `POST /api/subscribe` |
 | `/learn` | `learn/page.tsx` | `getActivePillars`, `getArticles` | — |
 | `/learn/[pillar]` (`buying-online`, `handguns`, `ammo`, `triggers`, `reference`) | `learn/[pillar]/page.tsx` | `getPillar`, `getArticles`, `getCategory` | — |

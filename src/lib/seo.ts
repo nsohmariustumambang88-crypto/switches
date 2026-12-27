@@ -9,6 +9,7 @@
 import { site } from "@/config/site";
 import type { Category, Product } from "@/lib/catalog";
 import { shippingCost, type ShippingSettings } from "@/lib/delivery";
+import { isFinalSale, RETURN_DAYS } from "@/lib/returns";
 
 const cloud = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
 const folder = process.env.NEXT_PUBLIC_CLOUDINARY_FOLDER || "storefront";
@@ -153,6 +154,22 @@ function shippingDetailsLd(price: number, s: ShippingSettings): Json[] {
   ];
 }
 
+/** Matches /returns: free returns by mail on parts; firearms and ammunition are final sale. */
+function returnPolicyLd(p: Product): Json {
+  return {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: "US",
+    ...(isFinalSale(p)
+      ? { returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted" }
+      : {
+          returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+          merchantReturnDays: RETURN_DAYS,
+          returnMethod: "https://schema.org/ReturnByMail",
+          returnFees: "https://schema.org/FreeReturn",
+        }),
+  };
+}
+
 export function productLd(p: Product, cat?: Category, shipping?: ShippingSettings): Json {
   const url = absolute(`/product/${p.slug}`);
   const inStock = p.stock === undefined || p.stock > 0;
@@ -171,6 +188,7 @@ export function productLd(p: Product, cat?: Category, shipping?: ShippingSetting
           url,
           seller,
           ...shippingDetails,
+          hasMerchantReturnPolicy: returnPolicyLd(p),
         }
       : {
           "@type": "Offer",
@@ -181,6 +199,7 @@ export function productLd(p: Product, cat?: Category, shipping?: ShippingSetting
           url,
           seller,
           ...shippingDetails,
+          hasMerchantReturnPolicy: returnPolicyLd(p),
         };
   return {
     "@type": "Product",

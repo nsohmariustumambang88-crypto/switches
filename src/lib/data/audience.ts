@@ -38,6 +38,7 @@ const PAGES: Record<string, string> = {
   "/shop/all": "Shop all",
   "/shop/9mm-self-defense-ammo": "9mm self-defense ammo",
   "/shipping": "Shipping & delivery",
+  "/returns": "Returns & refunds",
   "/favorites": "Favorites",
   "/cart": "Cart",
   "/checkout": "Checkout",

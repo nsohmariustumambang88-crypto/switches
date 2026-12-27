@@ -19,6 +19,7 @@ import { getGuidesForProduct } from "@/lib/data/articles";
 import { getSettings } from "@/lib/data/settings";
 import { money } from "@/lib/format";
 import { breadcrumbLd, imageUrl, productAlt, productDescription, productLd, productTitle } from "@/lib/seo";
+import { isFinalSale, RETURN_DAYS } from "@/lib/returns";
 import {
   Accordion,
   AccordionContent,
@@ -215,7 +216,14 @@ async function ProductContent({ slug }: { slug: string }) {
                 Returns
               </AccordionTrigger>
               <AccordionContent className="text-sm leading-relaxed text-ink-2">
-                <p>Return policy to be confirmed by the store. {/* PLACEHOLDER */}</p>
+                <p>
+                  {isFinalSale(p)
+                    ? "Final sale. If it arrives wrong, damaged or defective, we’ll replace it or refund it."
+                    : `Return it unused within ${RETURN_DAYS} days of delivery. We pay the return shipping.`}{" "}
+                  <Link href="/returns" className="font-semibold text-ink underline underline-offset-2">
+                    Returns &amp; refunds
+                  </Link>
+                </p>
               </AccordionContent>
             </AccordionItem>
           </Accordion>
